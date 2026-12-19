@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url>
+		<loc>https://ibouftini.github.io/</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/cv.html</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/courses.html</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/projects.html</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/projects/readalong/</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/projects/aucreshaping/</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/courses/generative-models-for-images/</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+	<url>
+		<loc>https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/</loc>
+		<lastmod>2026-12-19</lastmod>
+	</url>
+</urlset>
