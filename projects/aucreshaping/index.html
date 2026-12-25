@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'">
+		<meta name="referrer" content="strict-origin-when-cross-origin">
+		<meta name="theme-color" content="#f2f5f8">
+		<title>AUCReshaping | Imade Bouftini</title>
+		<meta name="description" content="A PyTorch implementation of AUCReshaping, a fine-tuning loss for sensitivity at high specificity, with an evaluation of the method.">
+		<link rel="canonical" href="https://ibouftini.github.io/projects/aucreshaping/">
+		<meta name="author" content="Imade Bouftini">
+		<!-- Social previews (title, description and structured data set by _dev/build_blog.py from _src/projects.yml) -->
+		<meta property="og:type" content="website">
+		<meta property="og:site_name" content="Imade Bouftini">
+		<meta property="og:title" content="AUCReshaping">
+		<meta property="og:description" content="A PyTorch implementation of AUCReshaping, a fine-tuning loss for sensitivity at high specificity, with an evaluation of the method.">
+		<meta property="og:url" content="https://ibouftini.github.io/projects/aucreshaping/">
+		<meta property="og:image" content="https://ibouftini.github.io/assets/images/hero-avatar@2x.jpg">
+		<meta property="og:image:width" content="512">
+		<meta property="og:image:height" content="512">
+		<meta property="og:image:alt" content="Portrait of Imade Bouftini">
+		<meta property="og:locale" content="en_US">
+		<meta name="twitter:card" content="summary">
+		<!-- Structured data -->
+		<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareSourceCode", "@id": "https://ibouftini.github.io/projects/aucreshaping/#project", "name": "AUCReshaping", "description": "A PyTorch implementation of AUCReshaping, a fine-tuning loss for sensitivity at high specificity, with an evaluation of the method.", "url": "https://ibouftini.github.io/projects/aucreshaping/", "author": {"@type": "Person", "@id": "https://ibouftini.github.io/#person", "name": "Imade Bouftini", "url": "https://ibouftini.github.io/"}, "codeRepository": "https://github.com/ibouftini/AUCReshaping"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://ibouftini.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Projects", "item": "https://ibouftini.github.io/projects.html"}, {"@type": "ListItem", "position": 3, "name": "AUCReshaping", "item": "https://ibouftini.github.io/projects/aucreshaping/"}]}]}</script>
+		<!-- Favicon -->
+		<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+		<link rel="icon" href="/assets/images/icon-192.png" type="image/png" sizes="192x192">
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+		<!-- CSS -->
+		<link href="/assets/plugins/bootstrap/bootstrap.min.css" rel="stylesheet">
+		<link rel="preload" href="/assets/fonts/google/opensans/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS-muw.woff2" as="font" type="font/woff2" crossorigin>
+		<link href="/assets/fonts/google/fonts.css" rel="stylesheet">
+		<link href="/assets/css/theme.css" rel="stylesheet">
+		<!-- Fonts/Icons -->
+		<link href="/assets/plugins/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+		<!-- Site customisations -->
+		<link href="/assets/css/custom.css" rel="stylesheet">
+	</head>
+	<body class="loaded">
+		<script src="/assets/js/theme-init.js"></script>
+
+		<!-- Background Vertical lines -->
+		<div class="bg-lines">
+			<div class="bg-line-1"></div>
+			<div class="bg-line-2"></div>
+			<div class="bg-line-3"></div>
+			<div class="bg-line-4"></div>
+		</div>
+		<!-- end Background Vertical lines -->
+
+		<!-- Toggle Menu Content -->
+		<div class="toggle-menu">
+			<!-- Close button -->
+			<button class="toggle-close">
+				<i class="bi bi-x"></i>
+			</button>
+			<!-- end Close button -->
+			<div class="contact-card mt-2" data-contact-card></div>
+			<div class="mt-5">
+				<ul class="list-circle">
+					<li><a class="mono-heading link-decoration" href="/">Home</a></li>
+					<li><a class="mono-heading link-decoration" href="/cv.html">Resume</a></li>
+					<li><a class="mono-heading link-decoration" href="/courses.html">Course Notes</a></li>
+					<li><a class="mono-heading link-decoration" href="/projects.html" aria-current="page">Projects</a></li>
+				</ul>
+			</div>
+		</div>
+		<!-- end Toggle Menu Content -->
+
+		<div class="container">
+
+			<div id="header">
+				<a class="site-name" href="/"><b>Imade</b> Bouftini</a>
+				<nav class="site-pages" aria-label="Pages">
+					<a href="/">Home</a>
+					<a href="/cv.html">Resume</a>
+					<a href="/courses.html">Course Notes</a>
+					<a href="/projects.html" aria-current="page">Projects</a>
+				</nav>
+				<div class="site-tools">
+					<!-- Theme Toggle -->
+					<button class="theme-button" type="button" aria-label="Dark theme" aria-pressed="false" title="Switch to dark theme">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<mask id="tt-moon-mask">
+								<rect x="0" y="0" width="24" height="24" fill="white"/>
+								<circle class="tt-moon-cut" cx="24" cy="10" r="6" fill="black"/>
+							</mask>
+							<circle class="tt-sun" cx="12" cy="12" r="6" mask="url(#tt-moon-mask)" fill="currentColor"/>
+							<g class="tt-rays" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+								<line x1="12" y1="1" x2="12" y2="3"/>
+								<line x1="12" y1="21" x2="12" y2="23"/>
+								<line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+								<line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+								<line x1="1" y1="12" x2="3" y2="12"/>
+								<line x1="21" y1="12" x2="23" y2="12"/>
+								<line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+								<line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+							</g>
+						</svg>
+					</button>
+					<!-- end Theme Toggle -->
+					<!-- Toggle Menu Button (phones) -->
+					<button class="menu-dots" type="button" aria-label="Menu" title="Menu">
+						<span></span>
+					</button>
+				</div>
+			</div><!-- end header -->
+			
+			<div class="row g-4 g-lg-5">
+
+				<div class="col-12 col-lg-4 col-xl-3">
+					<!-- Section nav (generated by _dev/build_blog.py from _src/projects.yml) -->
+					<div class="nav-wrapper">
+						<div class="section-nav">
+							<ul class="nav">
+								<li class="nav-item">
+									<a class="nav-link" href="#overview">
+										<span class="nav-link-desktop">Overview</span>
+										<span class="nav-link-mobile"><i class="bi bi-graph-up"></i><span class="nav-link-label">Overview</span></span>
+										<span class="nav-circle"></span>
+									</a>
+								</li>
+								<li class="nav-item">
+									<a class="nav-link" href="#method">
+										<span class="nav-link-desktop">Method</span>
+										<span class="nav-link-mobile"><i class="bi bi-graph-up"></i><span class="nav-link-label">Method</span></span>
+										<span class="nav-circle"></span>
+									</a>
+								</li>
+								<li class="nav-item">
+									<a class="nav-link" href="#library">
+										<span class="nav-link-desktop">Library</span>
+										<span class="nav-link-mobile"><i class="bi bi-box-seam"></i><span class="nav-link-label">Library</span></span>
+										<span class="nav-circle"></span>
+									</a>
+								</li>
+								<li class="nav-item">
+									<a class="nav-link" href="#evaluation">
+										<span class="nav-link-desktop">Evaluation</span>
+										<span class="nav-link-mobile"><i class="bi bi-clipboard-check"></i><span class="nav-link-label">Evaluation</span></span>
+										<span class="nav-circle"></span>
+									</a>
+								</li>
+								<li class="nav-item">
+									<a class="nav-link" href="#results">
+										<span class="nav-link-desktop">Results</span>
+										<span class="nav-link-mobile"><i class="bi bi-bar-chart"></i><span class="nav-link-label">Results</span></span>
+										<span class="nav-circle"></span>
+									</a>
+								</li>
+								<li class="nav-item">
+									<a class="nav-link" href="#use">
+										<span class="nav-link-desktop">When to use it</span>
+										<span class="nav-link-mobile"><i class="bi bi-signpost"></i><span class="nav-link-label">When to use it</span></span>
+										<span class="nav-circle"></span>
+									</a>
+								</li>
+							</ul>
+						</div><!-- end section-nav -->
+					</div><!-- end nav-wrapper -->
+				</div><!-- end col -->
+
+				<div class="col-12 col-lg-8 col-xl-9">
+					<div class="sections-wrapper" data-spy>
+						<!-- Overview -->
+						<div class="section-box project-hero" id="overview">
+							<div class="row g-4 g-xl-5 align-items-center">
+								<div class="col-12 col-md-5 col-xl-4">
+									<div class="project-card project-frame">
+										<div class="project-card-inner">
+											<img class="project-cover" src="/assets/images/projects/aucreshaping-480.webp" srcset="/assets/images/projects/aucreshaping-480.webp 480w, /assets/images/projects/aucreshaping-960.webp 960w" sizes="22rem" alt="" width="480" height="360" loading="lazy" decoding="async">
+										</div>
+									</div>
+								</div>
+								<div class="col-12 col-md-7 col-xl-8">
+									<h1 class="project-title">AUCReshaping</h1>
+									<div class="project-meta">
+										<span class="news-tag">Complete</span>
+										<p class="meta-rules project-facts"><span>Python library</span><span>PyTorch</span><span>MIT licence</span><span>Python 3.10 to 3.13</span></p>
+									</div>
+									<p class="project-summary">A PyTorch implementation of AUCReshaping, a fine-tuning loss for sensitivity at high specificity, with an evaluation of the method.</p>
+									<div class="cv-tags">
+									<span class="news-tag">PyTorch</span>
+									<span class="news-tag">Imbalanced classification</span>
+									<span class="news-tag">ROC analysis</span>
+									</div>
+									<div class="project-links">
+									<a class="paper-button" href="https://github.com/ibouftini/AUCReshaping" target="_blank" rel="noopener"><i class="bi bi-github" aria-hidden="true"></i> <span>Code on GitHub</span></a>
+									<a class="paper-button" href="https://ibouftini.github.io/AUCReshaping/" target="_blank" rel="noopener"><i class="bi bi-book" aria-hidden="true"></i> <span>Documentation</span></a>
+									<a class="paper-button" href="https://ibouftini.github.io/AUCReshaping/results/" target="_blank" rel="noopener"><i class="bi bi-bar-chart" aria-hidden="true"></i> <span>Full results</span></a>
+									<a class="paper-button" href="https://doi.org/10.1038/s41598-023-48482-x" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> <span>Paper</span></a>
+									<a class="paper-button" href="/projects.html"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span>All projects</span></a>
+									</div>
+								</div>
+							</div>
+						</div><!-- end section-box -->
+						<!-- How the loss works -->
+						<div class="section-box mt-4" id="method">
+							<div class="row">
+								<div class="col-12 col-md-10 col-xl-8">
+									<h1>How the loss works</h1>
+									<div class="project-text">
+										<p>Screening and fraud detection usually run at a fixed high specificity, which keeps false alarms rare. The quantity of interest is then the sensitivity at that operating point, while a standard loss weighs the whole ROC curve.</p>
+										<p>AUCReshaping comes from Bhat et al. (Scientific Reports, 2023). It fine-tunes a trained binary classifier for one such point, for example 95% specificity. Each training step has four parts.</p>
+										<ol class="project-steps">
+											<li>A threshold tracker estimates, from recent training batches, the score at which the negatives reach the target specificity.</li>
+											<li>The positives that score below this threshold are selected, because the classifier would miss them at that operating point.</li>
+											<li>Their loss is raised by subtracting a boost from the predicted probability, as in the paper’s first equation.</li>
+											<li>The other samples keep the plain binary cross-entropy.</li>
+										</ol>
+									</div>
+								</div>
+							</div>
+						</div><!-- end section-box -->
+						<!-- Using the library -->
+						<div class="section-box mt-4" id="library">
+							<div class="row">
+								<div class="col-12 col-md-10 col-xl-8">
+									<h1>Using the library</h1>
+									<div class="project-text">
+										<p>The loss replaces nn.BCEWithLogitsLoss in an existing training loop. It accepts binary and multi-label outputs and works with mixed precision, distributed training, Lightning and Hugging Face. Outside training it equals plain cross-entropy, so validation losses stay comparable with a baseline.</p>
+										<p>The authors’ code is not public, so the library was written from the paper alone. One test trains a small network twice, with the library and with a literal version of the paper’s recipe. Both end with the same weights.</p>
+										<p>The paper leaves some choices open. For example, its equation is undefined when the boost is at least as large as the predicted probability. The library uses a floor in that case, which sets most of the strength of the boost. The documentation lists each of these choices.</p>
+										<p>The library is tested and installs from GitHub. It is not on PyPI.</p>
+										<pre class="project-code"><code>pip install &quot;aucreshape @ git+https://github.com/ibouftini/AUCReshaping&quot;</code></pre>
+									</div>
+								</div>
+							</div>
+						</div><!-- end section-box -->
+						<!-- Evaluation protocol -->
+						<div class="section-box mt-4" id="evaluation">
+							<div class="row">
+								<div class="col-12 col-md-10 col-xl-8">
+									<h1>Evaluation protocol</h1>
+									<div class="project-text">
+										<p>A review found gaps in the first evaluation of the library, so three new studies replace it. They compare AUCReshaping with plain training and with a control that gives extra weight to randomly chosen samples, which tests whether the choice of samples matters. The chest X-ray study and the simulations also include a tuned class weight.</p>
+										<p>The main study fine-tunes a DenseNet-121 on NIH ChestX-ray14 for pleural effusion, with 10 seeds per method. Its protocol was published before the results were decoded. The second study uses the credit-card fraud data of the paper on 10 random splits. The third simulates 28 situations with 20 seeds each.</p>
+										<p>On the real data the boosted class is the normal one, as in the paper. For chest X-rays, sensitivity is therefore the share of images without effusion that pass while 98% of the images with effusion are flagged.</p>
+									</div>
+								</div>
+							</div>
+						</div><!-- end section-box -->
+						<!-- Results -->
+						<div class="section-box mt-4" id="results">
+							<div class="row">
+								<div class="col-12 col-md-10 col-xl-8">
+									<h1>Results</h1>
+									<div class="project-text">
+										<p>On chest X-rays, no advantage of AUCReshaping was shown. Its mean sensitivity at 98% specificity was 25.5%, against 25.9% for plain training and 25.6% for the tuned class weight. The 95% interval of the difference runs from 1.3 points below to 0.5 above plain training, and from 1.6 points below to 1.1 above the class weight. Both comparisons are inconclusive at the level of one point.</p>
+										<p>On the credit-card data, AUCReshaping reached 60.4% at 98% specificity, against 60.2% for continued training (from 0.6 points below to 1.0 above). The gains that the paper reports at higher specificities were not observed in this setup. About two frauds set the threshold of each split, which makes small differences hard to measure.</p>
+										<p>In the simulations, AUCReshaping did better than a tuned class weight in 3 of the 28 situations. The two largest gains came from a linear model trained on 2,000 samples. They were 2.1 points (1.1 to 3.1) with the rare class boosted and 2.0 points (0.7 to 3.3) with the common class boosted. About 98% of the extra gradient there came from the floor, so these gains reflect a choice of the library more than the paper’s equation. The third gain was about half a point (0.1 to 1.1).</p>
+										<p>AUCReshaping did worse than the class weight in 4 situations. The largest loss came with a larger network and as many samples, where it ended 3.1 points below (2.2 to 4.0) with the rare class boosted. In the other 21 situations the two stayed within one point.</p>
+									</div>
+								</div>
+							</div>
+						</div><!-- end section-box -->
+						<!-- When to use it -->
+						<div class="section-box mt-4" id="use">
+							<div class="row">
+								<div class="col-12 col-md-10 col-xl-8">
+									<h1>When to use it</h1>
+									<div class="project-text">
+										<p>These results suggest tuning a class weight first, since it is a single number. AUCReshaping may then be worth comparing with it for a small model, little data and one operating point of interest. The simulations suggest caution when a large network is trained on little data or when positives are few. A strong boost often lowered sensitivity, so its strength is best tuned on validation data.</p>
+										<p>The evidence has limits. The real images cover one dataset, one finding and one set of starting weights, with labels mined from radiology reports. An earlier study of the library had already used the same test images. The simulations are not medical data. The chest X-ray data behind the paper’s main results is private, so those results could not be checked.</p>
+										<p>The full results page of the documentation has the tables, the remaining limits and the way to rerun the studies.</p>
+									</div>
+								</div>
+							</div>
+						</div><!-- end section-box -->
+					</div>
+					<footer class="site-footer">
+						<p>© 2026 Imade Bouftini</p>
+						<ul>
+							<li><a href="/legal.html"><i class="bi bi-shield-check" aria-hidden="true"></i>Legal and privacy</a></li>
+							<li><a href="https://github.com/ibouftini" target="_blank" rel="noopener me"><i class="bi bi-github" aria-hidden="true"></i>GitHub</a></li>
+							<li><a href="https://www.linkedin.com/in/imade-bouftini" target="_blank" rel="noopener me"><i class="bi bi-linkedin" aria-hidden="true"></i>LinkedIn</a></li>
+						</ul>
+					</footer>
+				</div><!-- end col -->
+			</div><!-- end main row -->
+
+		</div><!-- end main container -->
+
+		<!-- JavaScripts -->
+		<script src="/assets/js/custom.js"></script>
+	</body>
+</html>

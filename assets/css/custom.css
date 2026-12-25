@@ -1,0 +1,2438 @@
+/* ==========================================================================
+   Site customisations, loaded after theme.css.
+   Class names contain "button" on purpose: theme.css skips [class*='button']
+   links when colouring generic links.
+   ========================================================================== */
+
+/* Line breaks, site-wide: running text never ends a paragraph on a lone word (the browser
+   rebalances its last lines), and headings split into lines of even length. Browsers without
+   support wrap as before. */
+p, li, dd, dt, figcaption, blockquote, td, th {
+	text-wrap: pretty;
+}
+h1, h2, h3, h4, h5, h6 {
+	text-wrap: balance;
+}
+
+/* Keyboard focus, site-wide (WCAG 2.4.7): theme.css removes every focus outline (a:focus, button:focus), which
+   left keyboard users with no mark of where they are. The ring is the buttons' own (2px, 3px off), drawn in the
+   element's text colour so it shows on light boxes and on the black columns alike. :focus-visible keeps it to the
+   keyboard: a mouse click never shows it. A component with its own focus style, later in this file, keeps it. */
+:is(a, button, summary, select, [tabindex], .nav-link):focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+
+/* Click targets (WCAG 2.5.8: 24px; 44px in the header bar, for readers with a tremor), grown without moving
+   anything: padding enlarges the area that takes the click, an equal negative margin gives the room back (on an
+   inline link the padding alone does, as it never moves the line). Rows of links grow by .25rem a side, so two
+   neighbours touch and never overlap. */
+#header .site-pages a {
+	padding: 15px 12px;
+	margin: -15px -12px;
+}
+#header .site-name {
+	padding-block: 13px;
+	margin-block: -13px;
+}
+.site-footer a,
+.contact-value a,
+.contact-email a {
+	padding-block: .25rem;
+	margin-block: -.25rem;
+}
+
+/* --------------------------------------------------------------------------
+   Theme toggle: a plain icon, a sun that morphs into a moon.
+   -------------------------------------------------------------------------- */
+.theme-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin-left: 18px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: black;
+	cursor: pointer;
+}
+.theme-dark .theme-button {
+	color: white;
+}
+.theme-button:hover,
+.theme-button:focus-visible {
+	opacity: .6;
+}
+.theme-button svg {
+	width: 20px;
+	height: 20px;
+	overflow: visible;
+}
+.theme-button .tt-sun,
+.theme-button .tt-rays {
+	transform-box: fill-box;
+	transform-origin: center;
+}
+/* One ease-out curve, no overshoot. */
+.theme-button .tt-sun {
+	transition: transform .4s cubic-bezier(.22, 1, .36, 1);
+}
+.theme-button .tt-moon-cut {
+	transition: transform .25s cubic-bezier(.22, 1, .36, 1);
+}
+.theme-button .tt-rays {
+	transition: transform .4s cubic-bezier(.22, 1, .36, 1), opacity .4s cubic-bezier(.22, 1, .36, 1);
+}
+.theme-dark .theme-button .tt-sun {
+	transform: scale(1.75);
+	transition-duration: .25s;
+}
+.theme-dark .theme-button .tt-moon-cut {
+	transform: translateX(-7px);
+	transition-delay: .25s;
+	transition-duration: .5s;
+}
+.theme-dark .theme-button .tt-rays {
+	opacity: 0;
+	transform: rotate(-25deg) scale(.6);
+	transition-duration: .15s;
+}
+
+/* --------------------------------------------------------------------------
+   Ink: three text roles per theme, set once here and used everywhere. Sized for
+   readers with low vision and older readers (contrast sensitivity falls after
+   about 50): every role meets WCAG AAA (7:1) on every background it sits on, and
+   APCA, the WCAG 3 draft model, at the levels its authors give for the role.
+   Hierarchy comes from size and weight, not from pale grey.
+   - --ink    headings, names, the current item
+   - --ink-2  body text: APCA Lc 102 on white, 95 on the light panels (#f2f5f8);
+              dark: Lc 89 to 94 on the dark boxes, off-white (pure white on black
+              halates for readers with astigmatism)
+   - --ink-3  meta, dates, captions, labels: Lc 90 and 83; dark: Lc 78 to 82
+   Measured by _dev/check_contrast.py.
+   --line is the hairline, --page the page colour (theme.css: #f2f5f8, black).
+   -------------------------------------------------------------------------- */
+body {
+	--ink: black;
+	--ink-2: #26282b;
+	--ink-3: #4a4c50;
+	--line: rgba(0, 0, 0, .1);
+	--page: #f2f5f8;
+	color: var(--ink-2);
+}
+body.theme-dark {
+	--ink: white;
+	--ink-2: #e8e9ea;
+	--ink-3: #d6d7d8;
+	--line: rgba(255, 255, 255, .14);
+	--page: black;
+	color: var(--ink-2);
+}
+/* A reader who asks the system for more contrast gets all text in full ink */
+@media (prefers-contrast: more) {
+	body,
+	body.theme-dark {
+		--ink-2: var(--ink);
+		--ink-3: var(--ink);
+	}
+}
+body a:not([class*='button'], .link-decoration, .nav-link) {
+	color: var(--ink-2);
+}
+
+/* --------------------------------------------------------------------------
+   Header: the name on the left (bold first name, light surname), the pages
+   on the right, then the theme toggle. Below 768px the pages move into the
+   three-dots menu. On desktop the header stays at the top of the window, so
+   the pages are always one click away; on phones and tablets the in-page bar
+   and the floating three dots take over once it has scrolled away
+   (assets/js/custom.js). The page links come from MENU in _dev/build_blog.py.
+   -------------------------------------------------------------------------- */
+/* --sticky-top: where in-page jumps stop and the section being read is measured from (custom.js), and on desktop
+   where the sticky left column sits. Phones and tablets: below the fixed in-page bar. Desktop: 24px below the header. */
+:root {
+	--header-h: 64px;
+	--sticky-top: 90px;
+}
+@media (min-width: 992px) {
+	:root {
+		--sticky-top: 88px;
+	}
+}
+/* Every target of an in-page link in a post (headings, figures, numbered statements, boxes) stops below the header.
+   post.js finishes the jumps that figures starting on the way would cut short. _dev/check_anchors.py tests both. */
+.post-body [id] {
+	scroll-margin-top: var(--sticky-top);
+}
+#header {
+	position: relative;
+	z-index: 990;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	height: var(--header-h);
+	margin-bottom: 24px;
+}
+/* The bar's colour and hairline run across the whole window. */
+#header::before {
+	content: "";
+	position: absolute;
+	inset: 0 calc(50% - 50vw);
+	z-index: -1;
+	background: var(--page);
+	border-bottom: 1px solid var(--line);
+}
+@media (min-width: 992px) {
+	#header {
+		position: sticky;
+		top: 0;
+	}
+}
+#header .site-name {
+	color: var(--ink);
+	font-family: "Poppins", sans-serif;
+	font-size: 1.125rem;
+	font-weight: 300;
+	line-height: 1;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.site-name b {
+	font-weight: 600;
+}
+/* On the homepage the About box carries the name. */
+.site-name[aria-current="page"] {
+	visibility: hidden;
+}
+.site-pages {
+	display: flex;
+	gap: 24px;
+	margin-left: auto;
+}
+#header .site-pages a {
+	color: var(--ink-3);
+	font-family: "Poppins", sans-serif;
+	font-size: .9rem;
+	line-height: 1;
+	text-decoration: none;
+	transition: color .15s cubic-bezier(.22, 1, .36, 1);
+}
+#header .site-pages a:hover,
+#header .site-pages a:focus-visible,
+#header .site-pages a[aria-current="page"] {
+	color: var(--ink);
+}
+.site-tools {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+#header .theme-button,
+#header .menu-dots {
+	margin: 0;
+}
+/* The header's three dots: same black square as the floating copy, sized to the bar. */
+#header .menu-dots {
+	width: 44px;
+	height: 44px;
+	border-radius: .5em;
+}
+@media (min-width: 768px) {
+	#header .menu-dots {
+		display: none;
+	}
+}
+@media (max-width: 767.98px) {
+	.site-pages {
+		display: none;
+	}
+	.site-tools {
+		margin-left: auto;
+	}
+}
+@media (min-width: 992px) {
+	.menu-dots.menu-dots-float {
+		display: none;
+	}
+}
+
+/* Background: the template's vertical lines stay, still; the streaks that ran down them are gone. */
+.bg-lines [class^="bg-line-"]::before {
+	content: none;
+}
+/* Desktop section nav: the dashed circle around the current section stands still. */
+@media (min-width: 992px) {
+	.section-nav ul li a.active .nav-circle:before,
+	.section-nav ul li button.active .nav-circle:before {
+		animation: none;
+	}
+	.nav-wrapper {
+		top: var(--sticky-top);
+	}
+}
+/* Tight tracking only on the large headings (theme.css gives every heading -0.3px). */
+h3, h4, h5, h6 {
+	letter-spacing: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons, after the pixfort "Conseil" template (.btn) in the site's colours:
+   10px corners, Poppins 600, the icon slides 8px away from the label on hover.
+   - action-button: the main action of a section, dark fill, arrow after the label
+     <a class="action-button" href="...">
+         <span class="action-button-text">Label</span>
+         <i class="bi bi-arrow-right" aria-hidden="true"></i>
+     </a>
+   - paper-button: secondary actions, grey fill, icon before the label (Papers section below)
+   -------------------------------------------------------------------------- */
+.action-button {
+	--pad-y: .5625rem;
+	display: inline-flex;
+	align-items: center;
+	padding: var(--pad-y) 1.125rem;
+	background: #18181b;
+	border-radius: 10px;
+	color: #e4e4e7;
+	font-family: "Poppins", sans-serif;
+	font-size: .875rem;
+	font-weight: 600;
+	line-height: 1.8;
+	text-decoration: none;
+	transition: background-color .15s ease-in-out, color .15s ease-in-out;
+}
+.action-button i {
+	--icon-gap-before: .5rem;  /* the space after the text; set as a margin at the end of this file */
+	font-size: 1.1em;
+	line-height: 1;
+	transition: padding .4s cubic-bezier(.165, .84, .44, 1);
+}
+.action-button:hover,
+.action-button:focus-visible {
+	background: black;
+	color: #d9d9dd;
+}
+.action-button:hover i,
+.action-button:focus-visible i {
+	padding-left: 8px;
+}
+.theme-dark .action-button {
+	background: white;
+	color: #333;
+}
+.theme-dark .action-button:hover,
+.theme-dark .action-button:focus-visible {
+	background: #e6e6e6;
+	color: #292929;
+}
+/* A button for something not out yet (a project without its page): shown, greyed, not clickable. */
+:is(.action-button, .project-card-button).is-disabled {
+	cursor: default;
+	opacity: .4;
+	pointer-events: none;
+}
+.action-button:focus-visible,
+.paper-button:focus-visible {
+	outline: 2px solid black;
+	outline-offset: 3px;
+}
+.theme-dark :is(.action-button, .paper-button):focus-visible {
+	outline-color: white;
+}
+
+/* --------------------------------------------------------------------------
+   Section nav on phones/tablets: icons instead of single letters, and the
+   active section expands into a pill showing its name.
+   -------------------------------------------------------------------------- */
+.section-nav .nav-link-mobile {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+}
+.section-nav .nav-link-label {
+	display: inline-block;
+	overflow: hidden;
+	max-width: 0;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .72rem);
+	white-space: nowrap;
+	transition: max-width .3s ease-out, margin .3s ease-out;
+}
+@media (max-width: 991.98px) {
+	.section-nav ul li a,
+	.section-nav ul li button {
+		width: auto;
+		min-width: 34px;
+		padding: 0 4px;
+		font-size: 1.05rem;
+		letter-spacing: 0;
+	}
+	.section-nav ul li a.active {
+		padding: 0 12px 0 10px;
+		letter-spacing: 0;
+	}
+	.section-nav ul li a.active .nav-link-label {
+		max-width: 16em;
+		margin-left: 6px;
+	}
+	/* The template's dashed circle becomes a still dashed pill around the active item. */
+	.section-nav ul li a:before,
+	.section-nav ul li button:before {
+		border-radius: 18px;
+	}
+	.section-nav ul li a.active:before,
+	.section-nav ul li button.active:before {
+		animation: none;
+	}
+}
+@media (min-width: 992px) {
+	.section-nav .nav-link-mobile {
+		display: none;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Page transition, after the template's fade: a layer in the page colour
+   covers each page as it opens and fades out; it fades back in when a link
+   to another page is followed (assets/js/custom.js adds .page-leaving).
+   The reveal is pure CSS, so a page never stays covered without JavaScript.
+   The colour follows the theme through the color-scheme set on <html>.
+   -------------------------------------------------------------------------- */
+html::after {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: 2147483000;
+	background: #f2f5f8;
+	background: light-dark(#f2f5f8, black);
+	pointer-events: none;
+	animation: page-reveal .16s ease-in-out .04s both;
+}
+html.page-leaving::after {
+	animation: page-cover .16s ease-in-out both;
+}
+@keyframes page-reveal {
+	from { opacity: 1; }
+	to { opacity: 0; }
+}
+@keyframes page-cover {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce), print {
+	html::after {
+		content: none;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Link lines: one rule for every link that is not inside a sentence.
+   - Links in sentences keep a permanent underline (WCAG 1.4.1: colour alone
+     cannot mark them); buttons, pills and cards keep their own effects; the
+     section dots keep their dots.
+   - Navigation and clickable titles draw a line on hover and focus, in from
+     the left and out to the right; the current page or section keeps it.
+     Thick, the template's bar with rounded ends: links that stay on one line
+     (header pages, side menu, footer, contact links). Thin: links that can
+     wrap (contents, chapter lists, chapter and teaser titles), painted under
+     each line of the text so a wrapped title is underlined on every line.
+   -------------------------------------------------------------------------- */
+/* Thick: a bar under the text, not under the padding that enlarges the click area (--line-x, --line-y) */
+:is(#header .site-pages a, .toggle-menu .link-decoration, [data-contact-card] .contact-value a, .site-footer a) {
+	--line: 2px;
+	--line-gap: 3px;
+	position: relative;
+}
+#header .site-pages a {
+	--line-x: 12px;
+	--line-y: 15px;
+	--line-gap: 5px;
+}
+.site-footer a,
+[data-contact-card] .contact-value a {
+	--line-y: .25rem;
+}
+:is(#header .site-pages a, .toggle-menu .link-decoration, [data-contact-card] .contact-value a, .site-footer a)::after {
+	content: "";
+	position: absolute;
+	left: var(--line-x, 0px);
+	right: var(--line-x, 0px);
+	bottom: calc(var(--line-y, 0px) - var(--line-gap) - var(--line));
+	height: var(--line);
+	background: currentColor;
+	border-radius: 3px;
+	transform: scaleX(0);
+	transform-origin: right center;
+	transition: transform .2s;
+	pointer-events: none;
+}
+:is(#header .site-pages a, .toggle-menu .link-decoration, [data-contact-card] .contact-value a, .site-footer a):is(:hover, :focus-visible, [aria-current="page"])::after {
+	transform: scaleX(1);
+	transform-origin: left center;
+}
+:is(#header .site-pages a, .toggle-menu .link-decoration, [data-contact-card] .contact-value a, .site-footer a):is(:hover, :focus-visible) {
+	text-decoration: none;
+}
+/* Side menu: larger words, the template's 3px bar; a tight box so the line sits just under them */
+.toggle-menu .link-decoration {
+	--line: 3px;
+	--line-gap: 2px;
+	display: inline-block;
+	line-height: 1.2;
+}
+.toggle-menu ul.list-circle li + li {
+	margin-top: .7rem;
+}
+/* Thin: a line painted under every line of the text, grown from the left, shrunk to the right */
+:is(.post-toc-rail a, .post-toc-bar a, body .series-nav a, .post-row-link, .teaser-title) {
+	--line: 1.5px;
+	text-decoration: none;
+	background: linear-gradient(currentColor, currentColor) no-repeat 100% 100% / 0 var(--line);
+	transition: background-size .25s ease-out;
+}
+:is(.post-toc-rail a, .post-toc-bar a, body .series-nav a, .post-row-link):is(:hover, :focus-visible, .active),
+.teaser-card:is(:hover, :focus-visible) .teaser-title {
+	background-position: 0 100%;
+	background-size: 100% var(--line);
+}
+/* Chapter lists: inline, so a wrapped title gets its line under each line; the padding keeps a 24px click area */
+body .series-nav a {
+	display: inline;
+	padding-block: .25rem;
+}
+
+/* --------------------------------------------------------------------------
+   Footer: name, year and external profiles. Links between pages stay in the
+   header.
+   -------------------------------------------------------------------------- */
+.site-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 18px;
+	margin-top: 1.5em;
+	padding: 18px 4px;
+	border-top: 1px dashed rgba(0, 0, 0, .15);
+	color: var(--ink-3);
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .78rem);
+	line-height: 1.5;
+}
+.theme-dark .site-footer {
+	border-color: rgba(255, 255, 255, .2);
+}
+/* Short pages: the footer sits at the bottom of the window, not right under the content. The page fills the
+   window height, the main row takes what the header leaves, and the main column grows the block above the
+   footer. Phones and tablets stack the columns, so there the main row runs as a column and the main column
+   grows. Chapters (.post-layout) are always longer than the window. */
+body > .container {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	min-height: 100svh;
+}
+body > .container > .row {
+	flex: 1 0 auto;
+}
+.row > :has(> .site-footer) {
+	display: flex;
+	flex-direction: column;
+}
+.row > :has(> .site-footer) > :has(+ .site-footer) {
+	flex-grow: 1;
+}
+@media (max-width: 991.98px) {
+	body > .container > .row:has(> * > .site-footer) {
+		flex-direction: column;
+		flex-wrap: nowrap;
+	}
+	.row > :has(> .site-footer) {
+		flex-grow: 1;
+	}
+}
+/* theme.css gives p a 1.74 line height and list items a 7px bottom margin (lists -7px):
+   reset both so the name and the links sit on one line. */
+.site-footer p {
+	margin: 0;
+	line-height: inherit;
+}
+.site-footer ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.site-footer ul li {
+	margin: 0;
+}
+body .site-footer a {
+	display: inline-flex;
+	align-items: center;
+	gap: .4em;
+	color: inherit;
+	text-decoration: none;
+}
+body .site-footer a:hover,
+body .site-footer a:focus-visible {
+	color: black;
+}
+body.theme-dark .site-footer a:hover,
+body.theme-dark .site-footer a:focus-visible {
+	color: white;
+}
+
+/* --------------------------------------------------------------------------
+   Back-to-top button: appears after one screen of scrolling (custom.js),
+   bottom right, away from the three dots at the top right. Same colour as
+   the floating three dots.
+   -------------------------------------------------------------------------- */
+.back-to-top {
+	position: fixed;
+	right: max(24px, env(safe-area-inset-right, 0px));
+	/* --footer-lift (custom.js): once the footer comes into view, the button rises with it instead of covering it. */
+	bottom: calc(24px + env(safe-area-inset-bottom, 0px) + var(--footer-lift, 0px));
+	z-index: 994;
+	display: grid;
+	place-items: center;
+	width: 50px;
+	height: 50px;
+	padding: 0;
+	background: black;
+	border: 0;
+	border-radius: 10px;
+	color: white;
+	font-size: 1.2rem;
+	cursor: pointer;
+	visibility: hidden;
+	opacity: 0;
+	transform: translateY(30px);
+	transition: opacity .4s cubic-bezier(.165, .84, .44, 1), transform .4s cubic-bezier(.165, .84, .44, 1), visibility .4s;
+}
+.theme-dark .back-to-top {
+	background: rgba(42, 44, 47, .96);
+}
+.back-to-top.is-visible {
+	visibility: visible;
+	opacity: 1;
+	transform: none;
+}
+.back-to-top.is-visible:hover,
+.back-to-top.is-visible:focus-visible {
+	transform: translateY(-6px);
+}
+.back-to-top:focus-visible {
+	outline: 2px solid black;
+	outline-offset: 3px;
+}
+.theme-dark .back-to-top:focus-visible {
+	outline-color: white;
+}
+@media (max-width: 575.98px) {
+	.back-to-top {
+		width: 44px;
+		height: 44px;
+	}
+}
+
+/* Circular reveal when switching themes (browsers with View Transitions). */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.theme-button,
+	.theme-button *,
+	.action-button,
+	.action-button *,
+	.paper-button,
+	.paper-button *,
+	.back-to-top,
+	.link-decoration::after,
+	.contact-value a::after,
+	#header .site-pages a::after,
+	.site-footer a::after,
+	.post-toc-rail a,
+	.post-toc-bar a,
+	.series-nav a,
+	.post-row-link,
+	.teaser-title {
+		transition: none !important;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Contact card (filled by custom.js): email, phone, LinkedIn and GitHub as
+   four rows of icon, label and value. The same card sits in the side menu,
+   the homepage contact section and the top of the CV page. The side menu is
+   dark in both themes, so the card there uses the dark-theme colours.
+   -------------------------------------------------------------------------- */
+.contact-list {
+	display: grid;
+	gap: 18px 32px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+/* Items take the width of their content, so the email row cannot run into the
+   next one: LinkedIn sits beside it when both fit, and wraps below when not. */
+.section-box .contact-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 18px 40px;
+	max-width: 620px;
+}
+.contact-item {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	gap: 4px 14px;
+	align-items: center;
+}
+.contact-icon {
+	display: flex;
+	grid-row: span 2;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	background: black;
+	border-radius: 50%;
+	color: white;
+	font-size: 1.05rem;
+}
+.theme-dark .contact-icon,
+.toggle-menu .contact-icon {
+	background: white;
+	color: black;
+}
+.contact-label {
+	align-self: end;
+	color: var(--ink-3);
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .75rem);
+	line-height: 1.3;
+}
+.toggle-menu .contact-label {
+	color: rgba(255, 255, 255, .5);
+}
+/* Fixed height: rows line up whether they hold a link, a "Show" button or a revealed value. */
+.contact-value {
+	display: flex;
+	align-self: start;
+	align-items: center;
+	min-width: 0;
+	height: 26px;
+	font-size: .95rem;
+	line-height: 1.4;
+}
+[data-contact-card] .contact-value a {
+	display: inline-flex;
+	align-items: center;
+	gap: .3em;
+	color: black;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.theme-dark [data-contact-card] .contact-value a,
+.toggle-menu [data-contact-card] .contact-value a {
+	color: white;
+}
+
+/* The email address, with a copy icon next to it. */
+.contact-email {
+	display: inline-flex;
+	align-items: center;
+	gap: .2em;
+	max-width: 100%;
+}
+/* On the narrowest screens (320px, or 400% zoom) the address breaks rather than push its copy button out */
+.contact-email a {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.copy-button {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	border-radius: 50%;
+	color: inherit;
+	font-size: .9em;
+	opacity: .55;
+	cursor: pointer;
+}
+.copy-button:hover,
+.copy-button:focus-visible,
+.copy-button.copied {
+	opacity: 1;
+}
+
+/* Homepage About title: the name as in the header (bold first name, light surname), larger,
+   then the role on its own line. */
+.about-name {
+	margin: 0;
+	font-size: 2.75rem;
+	font-weight: 300;
+	letter-spacing: -.02em;
+	line-height: 1.1;
+	white-space: nowrap;
+}
+.about-name b {
+	font-weight: 600;
+}
+.about-role {
+	margin: .5rem 0 0;
+	color: var(--ink);
+	font-family: "Poppins", sans-serif;
+	font-size: 1.15rem;
+	font-weight: 500;
+	line-height: 1.4;
+}
+@media (max-width: 575.98px) {
+	.about-name {
+		font-size: 2.25rem;
+	}
+}
+/* Homepage Resume: each timeline column named in words. */
+.resume-heading {
+	margin: 0 0 1.25rem;
+	color: var(--ink);
+	font-size: 1.1rem;
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+/* Homepage About: one grid holding the photo, name, role, tags and text.
+   Phones: everything stacked, the photo centred on top.
+   Narrow boxes (large phones, desktop windows where the side nav squeezes the box): the photo
+   beside the name and role, at their height; tags and text full width underneath.
+   Tablets and wide boxes: the photo beside name, role and tags, at their height; the text runs
+   the full width underneath. The tags are capped in width so they always break 3 + 2, which
+   keeps their height fixed at two rows.
+   The photo sizes add up the heights of what sits beside it, so they follow the type sizes:
+   name 2.75rem x 1.1, role gap .5rem, role 1.15rem x 1.4, tags gap .75rem, tag 2rem, row gap .5rem. */
+#about {
+	container: about / inline-size;
+}
+.about {
+	--avatar: 12rem;
+	display: grid;
+	grid-template-columns: 1fr;
+	grid-template-areas: "avatar" "name" "role" "tags" "text";
+	column-gap: 1.5rem;
+}
+.about .hero-avatar {
+	grid-area: avatar;
+	justify-self: center;
+	align-self: center;
+	width: var(--avatar);
+	margin-bottom: 1.5rem;
+}
+.about .hero-avatar img {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-width: none;
+	max-height: none;
+}
+.about-name { grid-area: name; }
+.about-role { grid-area: role; }
+ul.about-tags {
+	grid-area: tags;
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5rem;
+	margin: .75rem 0 0;
+	padding: 0;
+}
+ul.list-inline-pills.about-tags li {
+	--pad-y: 0px;
+	margin: 0;
+	padding: var(--pad-y) .75rem;
+	border-radius: 8px;
+	font-size: .875rem;
+	line-height: 2rem;
+}
+.about-text {
+	grid-area: text;
+	margin-top: 1.25rem;
+}
+.about-text p {
+	margin: 0;
+}
+.about-text p + p {
+	margin-top: .5rem;
+}
+@media (min-width: 576px) {
+	.about {
+		--avatar: calc(2.75rem * 1.1 + .5rem + 1.15rem * 1.4);
+		grid-template-columns: var(--avatar) 1fr;
+		grid-template-areas:
+			"avatar name"
+			"avatar role"
+			"tags tags"
+			"text text";
+	}
+	.about .hero-avatar {
+		margin-bottom: 0;
+	}
+}
+@container about (min-width: 600px) {
+	.about {
+		--avatar: calc(2.75rem * 1.1 + .5rem + 1.15rem * 1.4 + .75rem + 2 * 2rem + .5rem);
+		grid-template-areas:
+			"avatar name"
+			"avatar role"
+			"avatar tags"
+			"text text";
+		column-gap: 2rem;
+	}
+	ul.about-tags {
+		max-width: 26rem;
+	}
+	.about-text {
+		margin-top: 2rem;
+	}
+}
+
+/* Papers: small PDF / Code links under each entry. */
+.paper-links {
+	margin: 0;
+}
+/* Secondary button (template btn-gray-2): grey fill, the text stays dark on hover. */
+.paper-button {
+	--pad-y: .5625rem;
+	display: inline-flex;
+	align-items: center;
+	gap: .5rem;
+	padding: var(--pad-y) 1.125rem;
+	background: #e4e4e7;
+	border: 0;
+	border-radius: 10px;
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: .875rem;
+	font-weight: 600;
+	line-height: 1.8;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color .15s ease-in-out;
+}
+.paper-button i {
+	line-height: 1;
+	transition: padding .4s cubic-bezier(.165, .84, .44, 1);
+}
+.paper-button:hover,
+.paper-button:focus-visible {
+	background: #d4d4d8;
+	color: black;
+}
+.paper-button:not(.share-icon):hover i,
+.paper-button:not(.share-icon):focus-visible i {
+	padding-right: 8px;
+}
+.theme-dark .paper-button {
+	background: rgba(255, 255, 255, .14);
+	color: white;
+}
+.theme-dark .paper-button:hover,
+.theme-dark .paper-button:focus-visible {
+	background: rgba(255, 255, 255, .22);
+	color: white;
+}
+/* Papers: one full-width block per paper (long titles and author lists need the room). */
+.services-list .paper-item {
+	display: block;
+}
+
+/* --------------------------------------------------------------------------
+   News: one row per item, date | tag | text (stacked on phones).
+   -------------------------------------------------------------------------- */
+.news-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.news-list .news-item {
+	display: grid;
+	grid-template-columns: 90px 100px 1fr;
+	align-items: baseline;
+	gap: 0 16px;
+	margin: 0;
+	padding: 18px 0;
+	border-top: 1px dashed rgba(0, 0, 0, .15);
+}
+.news-list .news-item:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+.theme-dark .news-list .news-item {
+	border-color: rgba(255, 255, 255, .2);
+}
+.news-date {
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .85em);
+	font-weight: 500;
+	white-space: nowrap;
+}
+.theme-dark .news-date {
+	color: white;
+}
+/* Tags, pills and timeline dates: a light fill instead of the theme's dashed
+   outline (template badges), so they match the filled buttons. Dashed lines
+   remain for dividers only. */
+.news-tag {
+	--pad-y: 5px;
+	justify-self: start;
+	padding: var(--pad-y) 10px;
+	background: rgba(0, 0, 0, .06);
+	border-radius: .25rem;
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .72rem);
+	font-weight: 600;
+	line-height: 1;
+}
+.theme-dark .news-tag {
+	background: rgba(255, 255, 255, .1);
+	color: white;
+}
+ul.list-inline-pills li,
+.resume-wrapper .resume-box .resume-date {
+	--pad-y: .5em;  /* theme.css: padding .5em 1em */
+	background: rgba(0, 0, 0, .06);
+	border: 0;
+	border-radius: 10px;
+	color: black;
+}
+.theme-dark ul.list-inline-pills li,
+.theme-dark .resume-wrapper .resume-box .resume-date {
+	background: rgba(255, 255, 255, .1);
+	color: white;
+}
+/* In news rows (homepage News, CV Awards) the kind of entry is plain meta text, not a badge. */
+.news-item .news-tag,
+.theme-dark .news-item .news-tag {
+	padding: 0;
+	background: none;
+	border-radius: 0;
+	color: var(--ink-3);
+	font-size: max(.875rem, .8rem);
+	font-weight: 400;
+	line-height: inherit;
+}
+.news-text {
+	margin: 0;
+}
+.news-text strong {
+	color: black;
+	font-weight: 600;
+}
+.theme-dark .news-text strong {
+	color: white;
+}
+@media (max-width: 575.98px) {
+	.news-list .news-item {
+		grid-template-columns: auto 1fr;
+		gap: 6px 12px;
+	}
+	.news-text {
+		grid-column: 1 / -1;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Homepage blog teaser, the series banner as cover. Tablets and desktops:
+   one chapter per line, cover on the left and the text beside it; the cover
+   follows the width of the section itself (cqi). Phones: big cover on top,
+   the text under it. Layout rules stay out of the :hover/:focus selectors:
+   those outrank the media query and would change the layout under the mouse.
+   -------------------------------------------------------------------------- */
+.teaser-grid {
+	container-type: inline-size;
+}
+.teaser-list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 32px;
+}
+a.teaser-card {
+	display: flex;
+	align-items: center;
+	gap: 24px;
+}
+body a.teaser-card,
+body a.teaser-card:hover,
+body a.teaser-card:focus {
+	color: inherit;
+	text-decoration: none;
+}
+.teaser-body {
+	min-width: 0;
+}
+.teaser-cover {
+	position: relative;
+	flex: 0 0 clamp(220px, 32cqi, 280px);
+	aspect-ratio: 16 / 10;
+	overflow: hidden;
+	background-color: black;
+	border-radius: .7em;
+}
+.theme-dark .teaser-cover {
+	background-color: #1c1e20;
+}
+/* Banner image, or the template's vertical lines without one. */
+.teaser-cover::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-image: var(--banner, repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 25%));
+	background-position: center;
+	background-size: cover;
+}
+.teaser-pill {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	display: inline-flex;
+	align-items: center;
+	gap: .45rem;
+	--pad-y: .4em;
+	padding: var(--pad-y) .9em;
+	background: rgba(0, 0, 0, .6);  /* white text on it: 4.5:1 even over a white photo */
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+	border-radius: 2em;
+	color: white;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .7rem);
+	white-space: nowrap;
+}
+.teaser-facts {
+	margin: .6rem 0 0;
+	font-size: max(.875rem, .78rem);
+}
+.teaser-title {
+	margin: 0 0 .5rem;
+	font-size: 1.2rem;
+	font-weight: 600;
+	line-height: 1.3;
+	display: inline;
+}
+/* Shown whole: the summary is the chapter's own (front matter) and short; a line clamp cut it for readers who
+   enlarge or space the text (WCAG 1.4.4, 1.4.12) */
+.teaser-text {
+	margin: .5rem 0 0;
+}
+.teaser-card:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 6px;
+	border-radius: .7em;
+}
+/* Phones: the cover full width on top, the text under it with a larger title. */
+@media (max-width: 575.98px) {
+	a.teaser-card {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 18px;
+	}
+	.teaser-cover {
+		flex: none;
+	}
+	.teaser-title {
+		font-size: 1.35rem;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Projects (written from _src/projects.yml)
+   - glass cards on projects.html and the homepage: the cover fills the card,
+     its lower part is blurred and veiled under the text. Light theme: white
+     glass, light veil, dark text; dark theme: smoked glass, dark veil, light
+     text. Without a cover, a gradient with the project's icon.
+   - project pages, /projects/<id>/: the same frame around the cover, then
+     one box per section.
+   -------------------------------------------------------------------------- */
+/* Layout. Desktop (from 992px): two by two. Phones and tablets: one card at
+   a time in a row that slides sideways (scroll snap). The neighbours peek at
+   the edges and fade out (a mask, so it works on any background, light or
+   dark); a round arrow sits on each side of the card's image once the
+   script has wired them. In a section box the row also spans the box's side padding. */
+.project-grid {
+	--card: min(84cqi, 28rem);
+	--edge: calc((100cqi - var(--card)) / 2);
+	position: relative;
+	container-type: inline-size;
+}
+.section-box .project-grid {
+	margin-inline: -2em;
+}
+@media (max-width: 767.98px) {
+	.section-box .project-grid {
+		margin-inline: -1.5em;
+	}
+}
+.project-cards {
+	display: flex;
+	gap: 14px;
+	padding: 6px var(--edge) 12px;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+	-webkit-mask-image: linear-gradient(to right, transparent, black var(--edge), black calc(100% - var(--edge)), transparent);
+	mask-image: linear-gradient(to right, transparent, black var(--edge), black calc(100% - var(--edge)), transparent);
+}
+.project-cards::-webkit-scrollbar {
+	display: none;
+}
+.project-cards > .project-card {
+	flex: 0 0 var(--card);
+	scroll-snap-align: center;
+}
+.project-slider-arrow {
+	position: absolute;
+	top: calc(6px + var(--card) * .375);
+	z-index: 2;
+	display: none;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-top: -20px;
+	padding: 0;
+	background: rgba(255, 255, 255, .85);
+	border: 0;
+	border-radius: 50%;
+	box-shadow: 0 4px 14px rgba(22, 24, 26, .14);
+	color: black;
+	font-size: 1rem;
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	transition: opacity .2s ease-out, visibility .2s ease-out, background-color .15s ease-in-out;
+}
+.has-slider .project-slider-arrow {
+	display: inline-grid;
+}
+.project-slider-arrow[data-step="-1"] {
+	left: max(4px, calc(var(--edge) - 20px));
+}
+.project-slider-arrow[data-step="1"] {
+	right: max(4px, calc(var(--edge) - 20px));
+}
+.project-slider-arrow:hover {
+	background: white;
+}
+.project-slider-arrow:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+.project-slider-arrow:disabled {
+	opacity: 0;
+	visibility: hidden;
+}
+.theme-dark .project-slider-arrow {
+	background: rgba(36, 38, 40, .85);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+	color: white;
+}
+.theme-dark .project-slider-arrow:hover {
+	background: rgba(52, 54, 56, .95);
+}
+@media (min-width: 992px) {
+	.section-box .project-grid {
+		margin-inline: 0;
+	}
+	.project-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 23rem));
+		justify-content: center;
+		gap: 24px;
+		padding: 0;
+		overflow: visible;
+		scroll-snap-type: none;
+		-webkit-mask-image: none;
+		mask-image: none;
+	}
+	.project-cards > .project-card {
+		flex: none;
+	}
+	.has-slider .project-slider-arrow {
+		display: none;
+	}
+}
+
+/* The card, the same at every size: the cover on top across its whole width
+   (4:3, a clean edge, no fade), the status on a pill over it, then the name
+   (one line), the summary, the kind and a button on the card's own solid
+   fill, light or dark by theme, edged by a 1px line. The card's width is a container: text, spacing and
+   the button scale with it, so the name stays on one line from about 160px. */
+.project-card {
+	--fill: white;
+	--edge: rgba(0, 0, 0, .08);
+	--ink: black;
+	--ink-soft: #4a4c50;  /* the site's --ink-3, measured by _dev/check_contrast.py */
+	--button: black;
+	--button-ink: white;
+	display: flex;
+	flex-direction: column;
+	container-type: inline-size;
+	background: var(--fill);
+	border-radius: 1.25rem;
+	box-shadow: inset 0 0 0 1px var(--edge), 0 8px 26px 0 rgba(22, 24, 26, .07);
+}
+.theme-dark .project-card {
+	--fill: #262728;
+	--edge: rgba(255, 255, 255, .14);
+	--ink: #f2f2f2;
+	--ink-soft: #d6d7d8;
+	--button: white;
+	--button-ink: #151515;
+	box-shadow: inset 0 0 0 1px var(--edge);
+}
+/* Rounded once for the whole card with clip-path, not overflow: hidden, which
+   can leave a light rim at the corners of a cover drawn as its own layer. */
+/* The card fills its row and the foot sits at its bottom; the summary also keeps the height
+   of its full line count, so the kind and the button line up across cards whatever the text. */
+.project-card-inner {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	position: relative;
+	border-radius: 1.25rem;
+	clip-path: inset(0 round 1.25rem);
+}
+.project-cover {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+}
+.project-cover-empty {
+	display: grid;
+	place-items: center;
+	background: linear-gradient(160deg, #ffffff 0%, #dfe5eb 100%);
+	color: rgba(0, 0, 0, .13);
+	font-size: 22cqi;
+	line-height: 1;
+}
+.theme-dark .project-cover-empty {
+	background: linear-gradient(160deg, #2c3034 0%, #141618 100%);
+	color: rgba(255, 255, 255, .13);
+}
+.project-card .teaser-pill {
+	z-index: 1;
+	top: 5cqi;
+	left: 5cqi;
+	font-size: max(.875rem, clamp(.6rem, 4.2cqi, .72rem));
+}
+.project-card-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	padding: 5cqi 6cqi 6cqi;
+	color: var(--ink-soft);
+}
+.project-card .project-card-title {
+	margin: 0;
+	overflow: hidden;
+	color: var(--ink);
+	font-size: clamp(.8rem, 8cqi, 1.5rem);
+	font-weight: 400;
+	line-height: 1.25;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.project-card-text {
+	display: -webkit-box;
+	margin: 2.5cqi 0 0;
+	overflow: hidden;
+	font-size: max(.875rem, clamp(.68rem, 5.2cqi, .9rem));
+	line-height: 1.5;
+	min-height: calc(2 * 1.5em);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.project-card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 3cqi;
+	margin-top: auto;
+	padding-top: 5cqi;
+}
+.project-kind {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--ink);
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, clamp(.6rem, 4.4cqi, .8rem));
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* The button: a round arrow on small cards, "Open" with the arrow from 260px. */
+.project-card-button {
+	display: inline-grid;
+	flex: 0 0 auto;
+	place-items: center;
+	width: 2.2em;
+	height: 2.2em;
+	background: var(--button);
+	border-radius: 5rem;
+	color: var(--button-ink);
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, clamp(.68rem, 4.6cqi, .85rem));
+	font-weight: 500;
+}
+.project-card-button > span {
+	display: none;
+}
+@container (min-width: 260px) {
+	.project-card-button {
+		display: inline-flex;
+		gap: .45rem;
+		--pad-y: .5em;
+		width: auto;
+		height: auto;
+		padding: var(--pad-y) 1.1em;
+	}
+	.project-card-button > span {
+		display: inline;
+	}
+	.project-card-text {
+		min-height: calc(3 * 1.5em);
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+	}
+}
+.project-card-button i {
+	line-height: 1;
+	transition: transform .3s cubic-bezier(.165, .84, .44, 1);
+}
+body a.project-card,
+body a.project-card:hover,
+body a.project-card:focus {
+	color: inherit;
+	text-decoration: none;
+	transition: transform .3s cubic-bezier(.165, .84, .44, 1);
+}
+body a.project-card:hover {
+	transform: translateY(-3px);
+}
+a.project-card:hover .project-card-button i {
+	transform: translateX(2px);
+}
+a.project-card:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+	body a.project-card,
+	.project-card-button i,
+	.project-slider-arrow {
+		transition: none;
+	}
+	body a.project-card:hover {
+		transform: none;
+	}
+}
+
+/* projects.html: one panel per project, built like a course's (course-hero,
+   course-card). Until a project has its banner, a gradient in the theme's
+   colours with its icon in the strip above the card. */
+.course-hero.project-hero-empty {
+	background-image: linear-gradient(160deg, #ffffff 0%, #dfe5eb 100%);
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06);
+}
+.project-hero-empty .course-card {
+	box-shadow: 0 8px 26px 0 rgba(22, 24, 26, .07);
+}
+.theme-dark .course-hero.project-hero-empty {
+	background-image: linear-gradient(160deg, #2c3034 0%, #141618 100%);
+	box-shadow: none;
+}
+/* As tall as the strip above the card (the panel's top padding): the logo,
+   or the icon, sits in its middle at every width. */
+.project-hero-mark {
+	position: absolute;
+	inset: 0 0 auto;
+	padding-top: max(150px, 19.5%);
+	pointer-events: none;
+}
+.project-hero-mark > * {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+}
+.project-hero-logo {
+	width: min(40%, 15rem);
+	height: auto;
+}
+.project-hero-mark i {
+	color: rgba(0, 0, 0, .13);
+	font-size: 4rem;
+	line-height: 1;
+}
+.theme-dark .project-hero-mark i {
+	color: rgba(255, 255, 255, .13);
+}
+@media (max-width: 767.98px) {
+	.project-hero-mark {
+		padding-top: max(120px, 19.5%);
+	}
+	.project-hero-mark i {
+		font-size: 3rem;
+	}
+}
+
+/* Project page: the overview box, then the sections. */
+.project-hero .project-frame {
+	max-width: 22rem;
+	margin-inline: auto;
+}
+@media (max-width: 767.98px) {
+	.project-hero .project-frame {
+		max-width: 15rem;
+	}
+}
+.project-title {
+	margin: 0;
+}
+.project-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin-top: 1rem;
+}
+.project-meta .news-tag i {
+	margin-right: .3em;
+}
+.project-facts {
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .8rem);
+}
+.project-summary {
+	margin: 1.1rem 0 0;
+}
+.project-hero .cv-tags {
+	margin-top: 1.1rem;
+}
+.project-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 1.5rem;
+}
+.project-text p {
+	margin: 0 0 .9rem;
+}
+.project-text > :last-child {
+	margin-bottom: 0;
+}
+/* Links in the text of legal.html, underlined as in the chapters */
+.legal-text p a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+.project-steps {
+	margin: 0 0 .9rem;
+	padding-left: 1.3rem;
+}
+.project-steps li {
+	margin: .45rem 0;
+	padding-left: .25rem;
+}
+.project-code {
+	margin: 1.2rem 0 0;
+	padding: 1rem 1.25rem;
+	background: rgba(0, 0, 0, .05);
+	border-radius: .6rem;
+	color: black;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+	font-size: max(.875rem, .85rem);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.theme-dark .project-code {
+	background: rgba(255, 255, 255, .08);
+	color: white;
+}
+/* A project's film: the whole width of its box, with the covers' rounded corners. Until the poster loads, the sky
+   colour the film is set on. */
+.project-video {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 1.2rem 0 0;
+	border-radius: 1.25rem;
+	background: #67a5de;
+}
+.project-video + .project-text {
+	margin-top: 1.2rem;
+}
+
+/* Series menu: black box under the section nav, one collapsible group per series. */
+.series-nav {
+	padding: 1.5em 2em;
+	background: black;
+	border-radius: .5em;
+	color: rgba(255, 255, 255, .7);
+}
+.theme-dark .series-nav {
+	background: #1c1e20;
+}
+.series-nav h6 {
+	color: white;
+}
+.series-group + .series-group {
+	margin-top: .4rem;
+	padding-top: .4rem;
+	border-top: 1px dashed rgba(255, 255, 255, .2);
+}
+.series-group summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .75rem;
+	padding: .45rem 0;
+	color: white;
+	font-weight: 500;
+	list-style: none;
+	cursor: pointer;
+}
+.series-group summary::-webkit-details-marker {
+	display: none;
+}
+.series-group summary i {
+	font-size: .85em;
+	transition: transform .2s ease-out;
+}
+.series-group[open] summary i {
+	transform: rotate(180deg);
+}
+.series-group ul {
+	margin: .2rem 0 .5rem;
+	padding: 0 0 0 .9rem;
+	border-left: 1px dashed rgba(255, 255, 255, .25);
+	list-style: none;
+}
+.series-group li {
+	margin: 0;
+	padding: .25rem 0;
+}
+/* "body" outranks the template's black link hover and focus colours (theme.css). */
+body .series-nav a {
+	color: rgba(255, 255, 255, .7);
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .85em);
+	text-decoration: none;
+}
+body .series-nav a:hover,
+body .series-nav a:focus,
+body .series-nav a:focus-visible {
+	color: white;
+}
+@media (max-width: 991.98px) {
+	.series-nav {
+		padding: 1.2em 1.4em;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Series banner: the series' visual identity image (any size, cropped to a
+   wide rounded rectangle) with a white title and a soft dark shadow. Without
+   an image it falls back to black with the template's vertical lines.
+   Images come from _src/banners/ via _dev/build_blog.py.
+   -------------------------------------------------------------------------- */
+.series-banner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: .6rem;
+	min-height: 240px;
+	padding: 2em 2.4em;
+	overflow: hidden;
+	background-color: black;
+	background-image: var(--banner-lg, repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 25%));
+	background-position: center;
+	background-size: cover;
+	border-radius: .9em;
+	color: white;
+}
+.theme-dark .series-banner {
+	background-color: #1c1e20;
+}
+/* A dark band rising from the bottom, behind the title and facts, fading out towards the top so the image
+   shows there: white text stays readable on any image, a white one included (WCAG 1.4.3 needs 55% black behind
+   small white text on white, 42% behind the large title; the text shadow adds the rest). Measured against the
+   real banner pixels by _dev/check_contrast.py. */
+.series-banner::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(to top, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .58) 45%, rgba(0, 0, 0, .42) 75%, rgba(0, 0, 0, .12) 100%);
+	pointer-events: none;
+}
+.series-banner > * {
+	position: relative;
+	z-index: 1;
+}
+.series-banner-title {
+	margin: 0;
+	color: white;
+	font-size: clamp(1.45rem, 4.2vw, 2.6rem);
+	line-height: 1.15;
+	text-shadow: 0 2px 14px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .6);
+}
+.theme-dark .series-banner-title,
+body .series-banner .series-banner-title {
+	color: white;
+}
+.series-banner-back {
+	display: inline-flex;
+	align-items: center;
+	gap: .5rem;
+	color: white;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, clamp(.66rem, 1.9vw, .8rem));
+	text-shadow: 0 1px 8px rgba(0, 0, 0, .6), 0 1px 2px rgba(0, 0, 0, .6);
+}
+/* "All posts" stays in the flow, pinned to the top by margin-bottom: auto, so a long subtitle makes the
+   banner taller instead of running into it. */
+body .series-banner .series-banner-back {
+	margin-bottom: auto;
+	color: white;
+	text-decoration: none;
+}
+/* The back button sits in the template's frosted dark pill (as on blog categories),
+   readable on any image. */
+body .series-banner .series-banner-back {
+	--pad-y: .45em;
+	align-self: flex-start;
+	padding: var(--pad-y) 1em;
+	background: rgba(0, 0, 0, .6);  /* white text on it: 4.5:1 even over a white photo */
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+	border-radius: 2em;
+	text-shadow: none;
+}
+body .series-banner .series-banner-back:hover,
+body .series-banner .series-banner-back:focus {
+	background: rgba(0, 0, 0, .72);
+	color: white;
+	opacity: 1;
+}
+.series-banner-back:hover {
+	opacity: .8;
+}
+.post-banner {
+	grid-column: 1 / -1;
+	min-height: 300px;
+}
+/* Chapter banners also carry a subtitle and the date line: a darker band along the bottom keeps them readable
+   on light images */
+.post-banner::before {
+	background: linear-gradient(to top, rgba(0, 0, 0, .65) 0%, rgba(0, 0, 0, .58) 55%, rgba(0, 0, 0, .3) 80%, transparent 100%);
+}
+/* Post banners carry the whole header: series, title, subtitle, date. */
+.series-banner-subtitle {
+	max-width: 46em;
+	margin: -.1rem 0 0;
+	color: rgba(255, 255, 255, .92);
+	font-size: clamp(.95rem, 2.6vw, 1.1rem);
+	line-height: 1.5;
+	text-shadow: 0 1px 10px rgba(0, 0, 0, .6), 0 1px 2px rgba(0, 0, 0, .6);
+}
+.post-banner-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .3rem .6rem;
+	margin-top: .2rem;
+	color: rgba(255, 255, 255, .9);
+	font-size: max(.875rem, clamp(.68rem, 1.8vw, .78rem));
+	text-shadow: 0 1px 8px rgba(0, 0, 0, .6), 0 1px 2px rgba(0, 0, 0, .6);
+}
+@media (max-width: 767.98px) {
+	.series-banner {
+		min-height: 200px;
+		padding: 1.5em 1.4em;
+		background-image: var(--banner-sm, var(--banner-lg, repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 25%)));
+	}
+	.post-banner {
+		min-height: 240px;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Facts under a title. Courses and chapters: an icon before each fact, one
+   icon per kind of fact everywhere (FACT_ICONS in _dev/build_blog.py).
+   Projects: thin vertical rules between facts, whose kinds vary. A line
+   wraps only between facts, never inside "34 min read".
+   -------------------------------------------------------------------------- */
+.meta-icons,
+.meta-rules {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	color: var(--ink-3);
+	font-family: "Poppins", sans-serif;
+	line-height: 1.5;
+}
+.meta-icons {
+	gap: .3rem 1.1rem;
+}
+.meta-rules {
+	row-gap: .3rem;
+}
+.meta-icons > span,
+.meta-rules > span {
+	white-space: nowrap;
+}
+.meta-icons > span {
+	display: inline-flex;
+	align-items: center;
+	gap: .4rem;
+}
+.meta-icons i {
+	font-size: .95em;
+	opacity: .8;
+}
+/* Every fact carries a rule on its left; the line is shifted left by one rule and its gap and clipped back, so
+   the rule before the first fact of each line, wrapped lines included, is never seen. */
+p.meta-rules {
+	margin-left: calc(-.75rem - 1px);
+	clip-path: inset(0 0 0 calc(.75rem + 1px));
+}
+.meta-rules > span {
+	margin-right: .75rem;
+	padding-left: .75rem;
+	border-left: 1px solid rgba(0, 0, 0, .2);
+}
+.theme-dark .meta-icons,
+.theme-dark .meta-rules {
+	color: var(--ink-3);
+}
+.theme-dark .meta-rules > span {
+	border-left-color: rgba(255, 255, 255, .25);
+}
+/* On a banner: white with a soft shadow, readable on light images */
+body .series-banner .meta-icons {
+	position: relative;
+	z-index: 1;
+	color: rgba(255, 255, 255, .92);
+	text-shadow: 0 1px 10px rgba(0, 0, 0, .8), 0 1px 2px rgba(0, 0, 0, .8);
+}
+.banner-facts {
+	margin: .6rem 0 0;
+	font-size: max(.875rem, clamp(.75rem, 2vw, .9rem));
+}
+/* Dates and reading time at the end of a chapter row */
+.row-facts {
+	justify-self: end;
+	gap: .2rem .9rem;
+	font-size: max(.875rem, .78rem);
+}
+
+/* Series pages: label, numbered post rows. */
+.series-label {
+	display: flex;
+	align-items: center;
+	gap: .5rem;
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .85em);
+}
+.theme-dark .series-label {
+	color: white;
+}
+.post-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.post-list .post-row {
+	display: grid;
+	grid-template-columns: 70px 1fr auto;
+	align-items: baseline;
+	gap: 0 16px;
+	margin: 0;
+	padding: 18px 0;
+	border-top: 1px dashed rgba(0, 0, 0, .15);
+	scroll-margin-top: 90px;
+}
+.post-list .post-row:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+.theme-dark .post-list .post-row {
+	border-color: rgba(255, 255, 255, .2);
+}
+.post-row-link {
+	color: inherit;
+}
+/* Title keeps the heading colour; hover only draws the underline. */
+.post-list a.post-row-link,
+.post-list a.post-row-link:hover,
+.post-list a.post-row-link:focus {
+	color: inherit;
+}
+/* A planned chapter: no link and a "Planned" tag; its text in the meta colour, never faded below it */
+.post-row-planned :is(h5, .post-part) {
+	color: var(--ink-3);
+}
+.post-part {
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .85em);
+	white-space: nowrap;
+}
+.theme-dark .post-part {
+	color: white;
+}
+@media (max-width: 575.98px) {
+	.post-list .post-row {
+		grid-template-columns: auto 1fr;
+		gap: 6px 12px;
+	}
+	.post-list .post-body {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}
+
+/* Blog and CV sidebars stick to the top of the window as one block. */
+@media (min-width: 992px) {
+	.blog-sidebar,
+	.cv-sidebar {
+		position: sticky;
+		top: var(--sticky-top);
+		max-height: calc(100vh - var(--sticky-top) - 24px);
+		overflow-y: auto;
+		scrollbar-width: none;
+	}
+	.blog-sidebar::-webkit-scrollbar,
+	.cv-sidebar::-webkit-scrollbar {
+		display: none;
+	}
+	.blog-sidebar .nav-wrapper,
+	.cv-sidebar .nav-wrapper {
+		position: static;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Navigation model, the same on every page:
+   - three dots (top right): moves between pages (Home, Resume, Blog);
+   - left column on desktop, sticky bar on phones and tablets: moves within
+     the current page (sections, series, contents).
+   -------------------------------------------------------------------------- */
+
+
+/* Floating elements (three dots, sticky bars) are opaque, so the page never shows through them. In the dark
+   theme they float over both the black page and the #1c1e20 boxes, so they take a third, lighter grey that
+   stands out from both. */
+.section-nav.fixed {
+	background: black;
+}
+.theme-dark .menu-dots.menu-dots-float,
+.theme-dark .section-nav.fixed,
+.theme-dark .post-toc-bar.fixed {
+	background: #2a2c2f;
+}
+/* The bar keeps its size while it changes state (fixed or not, phone bar or desktop box): only its colour
+   fades. theme.css animated every property, and the floating dots copied a size caught mid-change. */
+.section-nav {
+	transition: background-color .1s linear;
+}
+
+/* Floating copy of the three dots (assets/js/custom.js), hidden above the
+   viewport until the header has scrolled away. */
+.menu-dots.menu-dots-float {
+	position: fixed;
+	top: 0;
+	right: var(--dots-right, 12px);
+	margin: 0;
+	visibility: hidden;
+	opacity: 0;
+	transform: translateY(-100%);
+	transition: transform .2s ease-out, opacity .2s ease-out, visibility .2s;
+}
+.menu-floating .menu-dots.menu-dots-float {
+	visibility: visible;
+	opacity: 1;
+	transform: none;
+}
+@media (max-width: 991.98px) {
+	/* Same height, colour and corners as the sticky bar, right next to it. */
+	.menu-dots.menu-dots-float {
+		top: 8px;
+		right: 12px;
+		width: var(--bar-height, 50px);
+		height: var(--bar-height, 50px);
+		background: black;
+		border-radius: .5em;
+	}
+
+	.menu-floating .section-nav.fixed,
+	.menu-floating .post-toc-bar.fixed {
+		right: calc(20px + var(--bar-height, 50px));
+	}
+	/* Bar items stay on one line and scroll sideways when they do not fit. */
+	.section-nav ul {
+		flex-wrap: nowrap;
+		justify-content: safe center;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.section-nav ul::-webkit-scrollbar {
+		display: none;
+	}
+	.section-nav ul li {
+		flex: none;
+	}
+}
+
+
+/* --------------------------------------------------------------------------
+   Listing pages: courses.html (one box per course) and blog.html (posts by
+   year), with an index in the left column and in the sticky bar
+   (assets/js/custom.js).
+   -------------------------------------------------------------------------- */
+/* Courses page: one panel per course, after the template's figure block. The course banner fills a rounded
+   panel and a card overlaps its lower part: facts and title on the left, description and actions on the
+   right. The visible band of banner keeps the template's proportion, about a fifth of the
+   panel's width (270px on 1380px), at every width. */
+.course-hero {
+	position: relative;
+	padding: max(150px, 19.5%) 30px 30px;
+	background-color: black;
+	background-image: var(--banner-lg, none);
+	background-position: center;
+	background-size: cover;
+	border-radius: 15px;
+	scroll-margin-top: 90px;
+}
+.theme-dark .course-hero {
+	background-color: #1c1e20;
+}
+.course-hero > .teaser-pill {
+	top: 24px;
+	left: 24px;
+}
+.course-card {
+	display: grid;
+	grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+	gap: 1.5rem 2.5rem;
+	align-items: center;
+	padding: 1.75rem 2rem;
+	background: white;
+	border-radius: 10px;
+}
+.theme-dark .course-card {
+	background: #1c1e20;
+}
+.course-facts {
+	margin: .6rem 0 0;
+	font-size: max(.875rem, .85rem);
+}
+.course-card-title {
+	margin: .5rem 0 0;
+	font-size: 1.75rem;
+}
+.course-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .75rem;
+	margin-top: 1.25rem;
+}
+/* Slightly smaller buttons in the card's narrow column, so the 8px the icon gains on hover
+   fits on the line and the second button does not wrap. */
+.course-actions .action-button,
+.course-actions .paper-button {
+	--pad-y: .5rem;
+	padding: var(--pad-y) .875rem;
+	font-size: max(.875rem, .8125rem);
+}
+@media (max-width: 991.98px) {
+	.course-card {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+	}
+}
+@media (max-width: 767.98px) {
+	.course-hero {
+		padding: max(120px, 19.5%) 12px 12px;
+		background-image: var(--banner-sm, none);
+	}
+	.course-hero > .teaser-pill {
+		top: 16px;
+		left: 16px;
+	}
+	.course-card {
+		padding: 1.5rem;
+	}
+	.course-card-title {
+		font-size: 1.5rem;
+	}
+}
+
+/* Blog: year groups. */
+.archive-group + .archive-group {
+	margin-top: 2.5em;
+}
+.archive-year {
+	display: flex;
+	align-items: baseline;
+	gap: .8rem;
+	margin: 0 0 1.2rem;
+	padding-bottom: .8rem;
+	border-bottom: 1px solid black;
+	font-size: 1.6rem;
+	scroll-margin-top: 90px;
+}
+.theme-dark .archive-year {
+	border-color: white;
+}
+.archive-year span {
+	color: var(--ink-3);
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .8rem);
+	font-weight: 400;
+}
+.archive-group,
+.listing .section-box[id] {
+	scroll-margin-top: 90px;
+}
+.archive-empty {
+	margin-bottom: 2.5em;
+}
+.post-date {
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .85em);
+	white-space: nowrap;
+}
+.theme-dark .post-date {
+	color: white;
+}
+
+/* Desktop index of the blog: years with their post counts. */
+.archive-index {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.archive-index li {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0;
+	padding: .35rem 0;
+}
+.archive-index li + li {
+	border-top: 1px dashed rgba(255, 255, 255, .2);
+}
+.archive-index span {
+	flex-shrink: 0;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .8em);
+	white-space: nowrap;
+}
+body .series-nav a.active,
+.series-nav .series-group summary.active {
+	color: white;
+}
+
+/* Sticky bar items without an icon (years): plain text. */
+.section-nav .nav-link-text {
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, .75rem);
+	letter-spacing: .5px;
+}
+@media (max-width: 991.98px) {
+	/* Text alone sets the baseline lower than an icon does: fill the link instead, so the text is centred like the
+	   icons and the three dots. */
+	.section-nav .nav-link-mobile:has(> .nav-link-text) {
+		vertical-align: top;
+	}
+	/* Chapter numbers (course overview): narrow enough for nine on a 360px phone; the dashed circle keeps its size,
+	   centred on the number. */
+	.section-nav ul li a:has(.nav-link-text),
+	.section-nav ul li a.active:has(.nav-link-text) {
+		min-width: 27px;
+		padding: 0;
+	}
+	.section-nav ul li a:has(.nav-link-text):before {
+		left: 50%;
+		width: 34px;
+		margin-left: -17px;
+	}
+}
+
+/* Desktop shows the index box, phones and tablets the sticky bar. */
+@media (min-width: 992px) {
+	.blog-sidebar .blog-bar {
+		display: none;
+	}
+}
+@media (max-width: 991.98px) {
+	.blog-sidebar .series-nav {
+		display: none;
+	}
+}
+.blog-sidebar .series-nav + .series-nav {
+	margin-top: 1.5rem;
+}
+.blog-sidebar .blog-bar .section-nav + .section-nav {
+	margin-top: 0;
+}
+
+
+/* --------------------------------------------------------------------------
+   CV page (cv.html): homepage components (timeline, news rows, services
+   rows, pills) plus a pulse on the current position and a print layout
+   for the browser. The left column holds the section nav only, so it fits
+   the window at every desktop zoom. The PDFs come from _dev/cv/.
+   -------------------------------------------------------------------------- */
+.cv-page .section-box[id] {
+	scroll-margin-top: 90px;
+}
+
+/* Timeline entries: a short description, result lines and small tags. */
+.cv-timeline .resume-box p {
+	margin-top: .5rem;
+}
+.cv-points {
+	margin: .5rem 0 0;
+	padding-left: 1.1rem;
+}
+.cv-points li {
+	margin: .2rem 0;
+}
+.cv-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: .8rem;
+}
+
+/* Current position: the timeline dot carries a still ring. */
+.cv-timeline .is-current .resume-date:after {
+	box-shadow: 0 0 0 3px rgba(0, 0, 0, .15);
+}
+.theme-dark .cv-timeline .is-current .resume-date:after {
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, .25);
+}
+
+/* A link inside an entry's text (a cited paper) is underlined, since the theme gives links the text colour. */
+.resume-box a:not([class*='button']) {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+/* Awards: news rows, the rank tag on one line and links under the text. */
+.cv-awards .news-tag {
+	white-space: nowrap;
+}
+/* One grid for the whole list (rows as subgrids), so the rank column takes the width of the
+   widest rank and the texts line up. */
+@media (min-width: 576px) {
+	.cv-awards {
+		display: grid;
+		grid-template-columns: 90px max-content 1fr;
+		column-gap: 16px;
+	}
+	.cv-awards .news-item {
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+	}
+}
+/* Links inside an entry (slides, code): the height of the date pill, with the same room above as the tags.
+   The download buttons at the top of the page keep the full size. */
+.cv-page ul.paper-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: .8rem 0 0;
+}
+.cv-page ul.paper-links li {
+	display: flex;
+	margin: 0;
+	padding: 0;
+}
+.cv-page .paper-links .paper-button {
+	--pad-y: .375rem;
+	gap: .4rem;
+	padding-inline: .875rem;
+	font-size: .8125rem;
+	line-height: 1.5rem;  /* a whole 36px with the padding, so the entries below stay on the pixel grid */
+}
+
+/* Skills: services rows, group name on the left and pills on the right. */
+.cv-skills .list-inline-pills li {
+	margin-bottom: 8px;
+}
+@media (min-width: 1200px) {
+	.cv-skills .services-item .services-title {
+		min-width: 220px;
+	}
+}
+
+/* Print (Ctrl+P): one light column, no site chrome, entries kept whole. */
+@media print {
+	@page {
+		margin: 14mm;
+	}
+	.cv-page .bg-lines,
+	.cv-page .toggle-menu,
+	.cv-page .preloader,
+	.cv-page .site-pages,
+	.cv-page .site-tools,
+	.cv-page .cv-sidebar-col,
+	.cv-page .menu-dots,
+	.cv-page .cv-downloads {
+		display: none !important;
+	}
+	.cv-page,
+	.cv-page * {
+		background: transparent !important;
+		border-color: rgba(0, 0, 0, .3) !important;
+		box-shadow: none !important;
+		color: black !important;
+	}
+	.cv-page p,
+	.cv-page li,
+	.cv-page dd {
+		color: #333 !important;
+	}
+	.cv-page .container {
+		max-width: none;
+	}
+	/* The printed CV opens with the name, large. */
+	.cv-page #header {
+		position: static;
+		height: auto;
+		margin-bottom: 0;
+	}
+	.cv-page #header::before {
+		content: none;
+	}
+	.cv-page .site-name {
+		font-size: 2.4rem;
+	}
+	.cv-page .cv-main-col {
+		flex: 0 0 100%;
+		max-width: 100%;
+	}
+	.cv-page .section-box {
+		margin-top: 1.6em !important;
+		padding: 0;
+	}
+	.cv-page .section-box h1 {
+		font-size: 1.5rem;
+	}
+	.cv-page .resume-date:after {
+		background: black !important;
+		animation: none !important;
+	}
+	.cv-page .resume-box,
+	.cv-page .news-item,
+	.cv-page .services-item,
+	.cv-page .paper-item {
+		break-inside: avoid;
+	}
+	.cv-page .section-box a[href^="http"]:after {
+		content: " (" attr(href) ")";
+		font-size: .8em;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Text in pills and buttons sits on its cap height and baseline, the lines the
+   eye reads, not on its line box: Chrome rounds the font's ascent when it places
+   the baseline, which left the text of every pill up to 1.5px high. text-box
+   trims the line to those two lines; the padding grows by what the trim removed,
+   so each box keeps its size. A box gives its vertical padding in --pad-y.
+   Browsers without text-box keep the line-box centring. Measured by
+   _dev/check_alignment.py.
+   -------------------------------------------------------------------------- */
+@supports (text-box: trim-both cap alphabetic) {
+	/* Boxes whose text is their own content */
+	.news-tag:not(.news-item .news-tag),
+	.resume-wrapper .resume-box .resume-date,
+	.teaser-pill,
+	ul.list-inline-pills li,
+	ul.list-inline-pills.about-tags li {
+		text-box: trim-both cap alphabetic;
+		padding-block: calc(var(--pad-y) + (1lh - 1cap) / 2);
+	}
+	/* Chrome rounds a baseline up the page, so a date sat 0.3px high on average and over the limit at some heights
+	   of the text above it: .2px from the bottom to the top centres it wherever the pill lands */
+	.resume-wrapper .resume-box .resume-date {
+		padding-block: calc(var(--pad-y) + (1lh - 1cap) / 2 + .2px) calc(var(--pad-y) + (1lh - 1cap) / 2 - .2px);
+	}
+	.teaser-pill {
+		display: block;
+	}
+	ul.list-inline-pills li {
+		display: inline-block;
+	}
+	/* Buttons laid out in flex: the text is a span, centred like the icon beside it; the button keeps its height */
+	:is(.action-button, .paper-button, .project-card-button, .series-banner-back) > span {
+		text-box: trim-both cap alphabetic;
+	}
+	:is(.action-button, .paper-button, .project-card-button, .series-banner-back):has(> span) {
+		min-height: calc(1lh + 2 * var(--pad-y, 0px));
+	}
+	/* Facts with an icon (meta lines): icon and text share their lines. The text is trimmed to its cap height and
+	   baseline; the icon is sized so its ink, not its 1em square, is the cap height (--bi-t and --bi-b, the empty
+	   top and bottom of each icon's square, come from _dev/subset_assets.py), centred on the text and spaced by its
+	   ink. Each fact keeps its line's height. Measured by _dev/check_alignment.py. */
+	.meta-icons > span {
+		--cap-h: 1cap;
+		align-items: baseline;  /* one baseline for icon and text: Chrome snaps both to the pixel grid alike */
+		padding-block: calc((1lh - var(--cap-h)) / 2);  /* the line's height, the cap height centred in it */
+	}
+	.meta-icons > span > span {
+		text-box: trim-both cap alphabetic;
+	}
+	.meta-icons > span > i.bi {
+		font-size: calc(var(--cap-h) / (1 - var(--bi-t, 0) - var(--bi-b, 0)));
+		translate: 0 calc(var(--bi-b, 0) * 1em);  /* the ink's bottom, not the square's, on the baseline */
+		margin-inline: calc(-1 * var(--bi-l, 0em)) calc(-1 * var(--bi-r, 0em));
+	}
+}
+/* The text's cap height as a length the icon beside it inherits (in px, measured in the text's own font) */
+@property --cap-h {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
+
+/* An icon beside text in a button is spaced by its ink, not by its 1em square: the square's empty sides
+   (--bi-l, --bi-r, written per icon by _dev/subset_assets.py) are taken back from its margins, so the room
+   before the icon, between it and the text, and after it is what the padding and gap say. */
+:is(.action-button, .paper-button, .project-card-button, .series-banner-back) > i.bi:not(:only-child) {
+	margin-inline-start: calc(var(--icon-gap-before, 0px) - var(--bi-l, 0em));
+	margin-inline-end: calc(-1 * var(--bi-r, 0em));
+}

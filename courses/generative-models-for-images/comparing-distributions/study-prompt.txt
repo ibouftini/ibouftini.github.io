@@ -1,0 +1,456 @@
+I am studying a chapter of an online course and would like you to be my tutor for it. The chapter is "Comparing distributions", Chapter 2 of 9 of the course "Generative Models for Images" by Imade Bouftini, published at https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/ (text of Dec 23, 2026). Its full text is below between <chapter> and </chapter>, followed by my instructions.
+
+<chapter>
+Training a generator means minimizing an objective by gradient descent. For a classifier the usual objective is the cross-entropy, which compares each prediction with a label. Generated images usually come without such a reference. The objective of a generator is built on a distance between two distributions, the one the generator samples from and the one the training images come from. This chapter is about how to choose that distance.
+
+In the notation of Chapter 1, the distance compares the distribution $\mathbb{P}_g$ of the generator with the data distribution $\mathbb{P}^*$. A distance used for training should be zero only when $\mathbb{P}_g = \mathbb{P}^*$. It should decrease as $\mathbb{P}_g$ moves toward $\mathbb{P}^*$, since gradient descent follows that decrease. It should also be possible to estimate it from samples, because training sees $\mathbb{P}^*$ through its $n$ training images.
+
+The circle of Chapter 1 will again serve as our example. There $\mathbb{P}^*$ is the uniform distribution on the circle and $\mathbb{P}_g$ is the distribution of the generator’s points. The distance between them should decrease as these points move toward the circle. Training estimates it from $n = 12$ points.
+
+## [1 Metrics between distributions](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#metrics-between-distributions)
+
+Training brings the generator close to the training set, but our goal is a generator close to the true distribution. The *triangle inequality* connects the two. Writing $\rho$ for the distance and $\mathbb{P}_n$ for the empirical distribution of the training set, it reads
+$$
+\rho(\mathbb{P}^*, \mathbb{P}_g) \le \rho(\mathbb{P}^*, \mathbb{P}_n) + \rho(\mathbb{P}_n, \mathbb{P}_g) .
+$$
+The distance from the generator to the true distribution is at most the distance from the training set to the true distribution plus the distance from the generator to the training set. Training lowers the second term. The bound is useful when the first term is small as well. A *metric* satisfies this inequality, is zero exactly when the two distributions are equal and is symmetric, so the order of its two arguments does not matter.
+
+**Definition 1 (Metric).** A *metric* on a set $\mathcal{P}$ is a function $\rho : \mathcal{P} \times \mathcal{P} \to [0, +\infty)$ such that for all $x, y, z \in \mathcal{P}$ we have $\rho(x, y) = 0$ if and only if $x = y$, $\rho(x, y) = \rho(y, x)$, and the triangle inequality $\rho(x, z) \le \rho(x, y) + \rho(y, z)$.
+
+The usual distance between two points of the plane is an example of a metric. There the triangle inequality means that a detour through a third point does not shorten the trip.
+
+In this chapter $\mathcal{P}$ is a set of probability distributions on $\mathbb{R}^d$. The axiom that matters most for training is that $\rho(\mathbb{P}, \mathbb{Q}) = 0$ only when $\mathbb{P} = \mathbb{Q}$. For example, a distance that compared only the means of two distributions would be zero between very different distributions with the same mean. A generator that matched only the mean of the data would then score perfectly.
+
+Some distances of this chapter lack symmetry or the triangle inequality. Symmetry matters little for training, which compares the data with the model in a fixed order. The triangle inequality matters more. When training minimizes the distance to the samples, this inequality is what bounds the distance to the true distribution.
+
+## [2 Total variation](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#total-variation)
+
+We start with the distance that needs the least machinery. We pick an event $A$, such as a region of the plane, and ask how much probability each distribution gives it. This probability is also called the *mass* that the distribution puts on $A$. The *total variation* (TV) is the largest disagreement over all events,
+$$
+\mathrm{TV}(\mathbb{P}, \mathbb{Q}) = \sup_{A} |\mathbb{P}(A) - \mathbb{Q}(A)| .
+$$
+The symbol sup, the *supremum*, stands for the largest value, or for the value approached when no event attains it. TV is a metric with values in $[0, 1]$. When the two distributions have densities $p_{\mathbb{P}}$ and $p_{\mathbb{Q}}$, it takes the form
+$$
+\mathrm{TV}(\mathbb{P}, \mathbb{Q}) = 1 - \int \min(p_{\mathbb{P}}, p_{\mathbb{Q}})\, dx .
+$$
+The integral is the mass that the two distributions share. TV is what is left after removing it. Two equal distributions have TV $0$, while two distributions that share no mass have TV $1$.
+
+For example, let $\mathbb{P}$ be the uniform distribution on an interval of width $\Delta$ and $\mathbb{Q}$ the same distribution shifted by $\theta$. This pair will serve for the four distances of the chapter, which Figure 1 draws together. For now only the TV curve matters, and you can follow it by moving the sliders.
+
+While the two intervals overlap, the part of $\mathbb{P}$ that $\mathbb{Q}$ leaves uncovered has mass $|\theta|/\Delta$. This unshared mass is the TV, which grows with the shift. Once $|\theta| \ge \Delta$ the intervals are separate and TV stays at $1$. TV registers that the mass is not shared. How far apart the unshared mass lies does not enter it.
+
+[Figure 1, interactive on the page, at https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#fig-two-uniforms]
+
+Caption: Two uniform distributions of width $\Delta$, $\mathbb{P}$ centred at $0$ and $\mathbb{Q}$ at $\theta$. The sliders set the shift $\theta$ and the width $\Delta$. The curves are the distances of this chapter. TV is the one of this section, KL and JS follow in the next section and $W_1$ in the one after. Once the two uniforms separate ($|\theta| \ge \Delta$), TV and JS stay at their maximum while $W_1$ keeps measuring the distance. As $\Delta$ shrinks the uniforms approach point masses and the curves of TV and JS approach steps. The four quantities share one vertical axis, but $W_1$ is measured in units of $\theta$ while TV and JS have no unit, so their crossings carry no meaning.
+
+Image: Two uniform distributions and four distances between them as functions of the shift. TV and JS rise linearly with the shift and stay flat once the uniforms separate, W1 grows like the absolute value of the shift and KL is infinite away from zero
+
+[Box "Going further: The integral form of TV", closed on the page until the reader opens it]
+
+Adding to $A$ a place where $p_{\mathbb{P}} > p_{\mathbb{Q}}$ raises $\mathbb{P}(A) - \mathbb{Q}(A)$, while adding a place where $p_{\mathbb{P}} < p_{\mathbb{Q}}$ lowers it. The largest disagreement is therefore reached on $A^* = \{p_{\mathbb{P}} > p_{\mathbb{Q}}\}$. (Its complement gives the same disagreement with the opposite sign, because each distribution has a total mass of $1$.) On $A^*$,
+$$
+\mathbb{P}(A^*) - \mathbb{Q}(A^*) = \int_{A^*} (p_{\mathbb{P}} - p_{\mathbb{Q}})\, dx = \int \big(p_{\mathbb{P}} - \min(p_{\mathbb{P}}, p_{\mathbb{Q}})\big)\, dx = 1 - \int \min(p_{\mathbb{P}}, p_{\mathbb{Q}})\, dx .
+$$
+The middle step holds because $p_{\mathbb{P}} - \min(p_{\mathbb{P}}, p_{\mathbb{Q}})$ equals $p_{\mathbb{P}} - p_{\mathbb{Q}}$ on $A^*$ and $0$ everywhere else. The last step uses that $p_{\mathbb{P}}$ integrates to $1$.
+
+TV is symmetric by definition. It satisfies the triangle inequality because each difference $|\mathbb{P}(A) - \mathbb{Q}(A)|$ does. It vanishes only when every event has the same probability under both distributions.
+
+[End of box]
+
+## [3 KL and Jensen-Shannon divergences](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#kl-and-jensen-shannon-divergences)
+
+While TV keeps only the event of largest disagreement, the *Kullback-Leibler divergence* (KL) measures, at each place $x$, how many times more likely $x$ is under $\mathbb{P}$ than under $\mathbb{Q}$. That factor is the density ratio $p_{\mathbb{P}}(x) / p_{\mathbb{Q}}(x)$. It exists when $\mathbb{P}$ is *absolutely continuous* with respect to $\mathbb{Q}$, written $\mathbb{P} \ll \mathbb{Q}$, that is, when every event of probability $0$ under $\mathbb{Q}$ has probability $0$ under $\mathbb{P}$. Averaging the logarithm of the ratio over samples of $\mathbb{P}$ gives the divergence,
+$$
+\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) = \mathbb{E}_{X \sim \mathbb{P}}\left[\log \frac{p_{\mathbb{P}}(X)}{p_{\mathbb{Q}}(X)}\right] = \int p_{\mathbb{P}} \log \frac{p_{\mathbb{P}}}{p_{\mathbb{Q}}}\, d\nu ,
+$$
+with $\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) = +\infty$ when $\mathbb{P} \not\ll \mathbb{Q}$. In the integral, $p_{\mathbb{P}}$ and $p_{\mathbb{Q}}$ are densities with respect to a common *reference measure* $\nu$, such as volume (the box below covers the other cases). KL is measured in *nats*, the unit that goes with the natural logarithm.
+
+[Box "Going further: The reference measure", closed on the page until the reader opens it]
+
+An ordinary density compares the mass in a small region with the volume of that region. The distributions of this course often lack one. The empirical distribution puts all its mass on $n$ points, while a generator with $k < d$ puts all its mass on a set of volume zero by [Chapter 1, Proposition 6](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/#prop-no-density). Volume is only one way to give regions a size. For a distribution on finitely many points, counting the points in a region is a better one. With this size the density at a point is the mass that the point carries.
+
+In general we choose a reference measure $\nu$. The density of $\mathbb{P}$ is then its mass per unit of that size. One reference serves any two distributions, the sum $\nu = \mathbb{P} + \mathbb{Q}$, since a region of size zero under it has no mass under either distribution.
+
+The integral form of TV holds with $d\nu$ in place of $dx$, for any reference with respect to which both distributions have a density.
+
+[End of box]
+
+Splitting the logarithm relates KL to the cross-entropy of classification. When both expectations are finite,
+$$
+\begin{aligned}
+\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) &= \mathbb{E}_{X \sim \mathbb{P}}\big[\log p_{\mathbb{P}}(X) - \log p_{\mathbb{Q}}(X)\big] \\
+&= \mathbb{E}_{X \sim \mathbb{P}}\big[-\log p_{\mathbb{Q}}(X)\big] - \mathbb{E}_{X \sim \mathbb{P}}\big[-\log p_{\mathbb{P}}(X)\big] \\
+&= H(\mathbb{P}, \mathbb{Q}) - H(\mathbb{P}) .
+\end{aligned}
+$$
+The left term is the *cross-entropy* $H(\mathbb{P}, \mathbb{Q})$. With $\mathbb{P}$ the label distribution of an image and $\mathbb{Q}$ the predicted one, it is the usual classification loss. With the data first, $H(\mathbb{P}^*, \mathbb{P}_\theta) = \mathbb{E}_{X \sim \mathbb{P}^*}[-\log p_\theta(X)]$ is the negative expected log-likelihood of a model with density $p_\theta$. Minimizing it is maximum likelihood, the starting point of Chapter 3. The right term is the *entropy* $H(\mathbb{P}) = H(\mathbb{P}, \mathbb{P})$, which depends on $\mathbb{P}$ alone. KL is the excess of the cross-entropy over its value at $\mathbb{Q} = \mathbb{P}$.
+
+The order matters, because the average runs over samples of the first distribution. For example, let $\mathbb{P}$ be uniform on $[0, 1]$ and $\mathbb{Q}$ uniform on $[0, 2]$. Samples of $\mathbb{P}$ fall where the ratio is $1 / (1/2) = 2$, so
+$$
+\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) = \int_0^1 1 \cdot \log \frac{1}{1/2}\, dx = \log 2 .
+$$
+In the other direction, $\mathbb{Q}$ gives $(1, 2]$ probability $1/2$ while $\mathbb{P}$ gives it probability $0$. So $\mathbb{Q}$ is not absolutely continuous with respect to $\mathbb{P}$, which makes $\mathrm{KL}(\mathbb{Q} \,\|\, \mathbb{P}) = +\infty$. In Figure 1, the KL curve is infinite at every $\theta \neq 0$, even while the two uniforms overlap.
+
+Because it depends on the order of its arguments, KL is not a metric. It still satisfies the first axiom, which alone defines a broader class.
+
+**Definition 2 (Divergence).** A *divergence* is a function $D(\mathbb{P} \,\|\, \mathbb{Q}) \in [0, +\infty]$ such that $D(\mathbb{P} \,\|\, \mathbb{Q}) = 0$ if and only if $\mathbb{P} = \mathbb{Q}$.
+
+Every metric is a divergence. When a divergence compares the model with the data, we write the data first, as in $D(\mathbb{P}^* \,\|\, \mathbb{P}_g)$.
+
+The logarithm of the ratio is negative where $\mathbb{Q}$ is the more likely distribution, yet its average under $\mathbb{P}$ is non-negative. The proof uses the concavity of the logarithm.
+
+**Proposition 3 (Gibbs' inequality).** For all distributions $\mathbb{P}$ and $\mathbb{Q}$, $\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) \ge 0$ with equality if and only if $\mathbb{P} = \mathbb{Q}$. So KL is a divergence.
+
+[Proof, closed on the page until the reader opens it]
+
+Jensen’s inequality says that for a concave function such as the logarithm, $\mathbb{E}[\log Y] \le \log \mathbb{E}[Y]$. Applied to $Y = p_{\mathbb{Q}}(X) / p_{\mathbb{P}}(X)$ with $X \sim \mathbb{P}$ it gives
+$$
+-\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) = \mathbb{E}_{X \sim \mathbb{P}}\left[\log \frac{p_{\mathbb{Q}}(X)}{p_{\mathbb{P}}(X)}\right]
+\le \log \mathbb{E}_{X \sim \mathbb{P}}\left[\frac{p_{\mathbb{Q}}(X)}{p_{\mathbb{P}}(X)}\right]
+= \log \int_{\{p_{\mathbb{P}} > 0\}} p_{\mathbb{Q}}\, d\nu \le \log 1 = 0 .
+$$
+Equality in Jensen’s inequality for the strictly concave logarithm requires the ratio to be a constant $c$ where $p_{\mathbb{P}} > 0$. The last inequality is an equality only if $\mathbb{Q}$ puts all its mass there, which forces $c = 1$. Together they give $\mathbb{P} = \mathbb{Q}$.
+
+[End of proof]
+
+The infinite values of KL come from ratios with a zero below them. A simple repair compares each distribution with their average $\mathbb{M} = \frac{1}{2}(\mathbb{P} + \mathbb{Q})$, also called their *mixture*, which gives mass wherever either of them does. For every set $A$ we have $\mathbb{P}(A) \le 2\mathbb{M}(A)$, so the ratio $p_{\mathbb{P}} / p_{\mathbb{M}}$ never exceeds $2$. Averaging the two divergences to the mixture makes the result symmetric. This is the *Jensen-Shannon divergence* (JS),
+$$
+\mathrm{JS}(\mathbb{P}, \mathbb{Q}) = \frac{1}{2} \mathrm{KL}(\mathbb{P} \,\|\, \mathbb{M}) + \frac{1}{2} \mathrm{KL}(\mathbb{Q} \,\|\, \mathbb{M}) .
+$$
+By Proposition 3 both terms vanish only when $\mathbb{P} = \mathbb{M} = \mathbb{Q}$, so JS is a divergence. JS itself fails the triangle inequality. Its square root satisfies it, so it is a metric (Endres and Schindelin 2003). Each KL in JS averages the logarithm of a ratio that is at most $2$, so $\mathrm{JS} \le \log 2 \approx 0.693$, with equality when the two distributions share no mass. On the shifted uniforms, JS grows with the shift while they overlap. Once they separate it stays at $\log 2$, as TV stays at $1$.
+
+## [4 The Wasserstein distance](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#the-wasserstein-distance)
+
+TV, KL and JS compare the probabilities that the two distributions give to each place. The Wasserstein distance also takes into account how far the probability would move to turn one distribution into the other. Each distribution can be seen as a pile of sand of total mass $1$. Reshaping one pile into the other means carrying sand from place to place. Each grain costs the distance it travels, so some ways of reshaping the pile cost less than others.
+
+Monge studied the cheapest way in 1781 for the earth of a building site, with the sand at each place sent to a single destination (Monge 1781). In 1942 Kantorovich let the sand at one place be split between several destinations (Kantorovich 1942). Such a plan is a *coupling* of $\mathbb{P}$ and $\mathbb{Q}$, a joint distribution of a pair $(X, Y)$ with $X \sim \mathbb{P}$ and $Y \sim \mathbb{Q}$. We write $\Pi(\mathbb{P}, \mathbb{Q})$ for the set of couplings. In a coupling, the joint probability of a pair $(x, y)$ is the amount of mass sent from $x$ to $y$. Couplings always exist, since drawing $X$ and $Y$ independently gives one.
+
+Kantorovich also let the cost of carrying a unit of mass from $x$ to $y$ be a general function $c(x, y)$. A plan $\pi$ then costs $\mathbb{E}_{(X, Y) \sim \pi}\, c(X, Y)$. The *optimal transport problem* asks for the cheapest plan,
+$$
+\inf_{\pi \in \Pi(\mathbb{P}, \mathbb{Q})} \mathbb{E}_{(X, Y) \sim \pi}\, c(X, Y) .
+$$
+The Wasserstein distances $W_1$ and $W_2$ use costs built from the distance between points. For the cost $c(x, y) = \|x - y\|$ the least cost is the *Wasserstein distance* $W_1$,
+$$
+W_1(\mathbb{P}, \mathbb{Q}) = \inf_{\pi \in \Pi(\mathbb{P}, \mathbb{Q})} \mathbb{E}_{(X, Y) \sim \pi} \|X - Y\| .
+$$
+It is the least average distance that the sand travels, which is why it is also called the earth mover’s distance. For the squared distance $c(x, y) = \|x - y\|^2$ the least cost is written $W_2(\mathbb{P}, \mathbb{Q})^2$. The square root brings $W_2$ back to units of distance. Both are metrics, $W_1$ on the distributions with $\mathbb{E}\|X\| < \infty$ and $W_2$ on those with $\mathbb{E}\|X\|^2 < \infty$, which keep the average costs finite (Villani 2009, vol. 338, chap. 6; Peyré and Cuturi 2019, Proposition 2.3).
+
+The two uniforms are an example of what $W_1$ adds. Moving each point of $\mathbb{P}$ by $\theta$ turns it into $\mathbb{Q}$, at a cost of $|\theta|$. This plan is optimal, as we prove in the next section, so $W_1 = |\theta|$. This distance keeps growing after the two intervals separate, where TV stays at $1$, as the $W_1$ curve of Figure 1 shows.
+
+The definition of $W_1$ also needs no density and no reference measure, because couplings exist for any two distributions. For two clouds of $n$ equally weighted points, an optimal plan can be chosen to be a one-to-one matching. In that case $W_1$ is the average distance between matched points, as in Figure 2. Later in this chapter, the lab of Figure 3 computes it this way.
+
+[Figure 2, at https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#fig-transport-plan]
+
+Caption: Eight points of a generator (circles) matched to eight points of the unit circle (dots). Each line carries one eighth of the mass. On the left the points are matched in the order in which they were drawn. On the right the average length of the lines is the smallest possible. That average is the $W_1$ distance between the two clouds.
+
+Image: Two matchings between eight points on a circle and eight points of a smaller, shifted circle. In the order drawn the lines cross the circle and their average length is 1.09. In the best matching each line joins nearby points and the average length is 0.51
+
+When the points are images, $\|x - y\|$ is the Euclidean distance between their pixel values. It can differ from what the eye sees. For example, a digit moved sideways by a few pixels still looks the same, although its pixels may be far from the original ones. $W_1$ inherits this limit, to which Chapter 5 returns.
+
+This chapter works with $W_1$. The distance $W_2$ returns in Chapter 6 to score generated images and in Chapter 8 with flow matching.
+
+The table collects the four distances, along with the maximum mean discrepancy (MMD) that trained the circle generators of Chapter 1 (its formula is in [What training produces](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/#what-training-produces)). Its last column gives the value when the two distributions share no mass, as the two uniforms do once they separate.
+
+|  | Symmetric | Metric | Value when the two share no mass |
+|----|----|----|----|
+| TV | yes | yes | $1$, whatever the separation |
+| KL | no | no | $+\infty$ |
+| JS | yes | no | $\log 2$, whatever the separation |
+| $W_1$ | yes | yes | grows with the separation |
+| MMD | yes | yes | varies with the separation, then levels off |
+
+The four distances and the MMD with Gaussian kernels. The last column is their value on two distributions that share no mass.
+
+## [5 Distributions that do not overlap](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#distributions-that-do-not-overlap)
+
+Before reaching zero, a distance used for training should decrease as the generator moves toward the data. The two shifted uniforms show which of the four distances do, since they overlap for small shifts and separate for large ones. I chose uniforms because the four distances have closed forms for them and their supports separate at a definite shift. Here the *support* of a distribution is the smallest closed set that carries all its mass, which for a uniform is its interval. Two Gaussians would overlap for every shift.
+
+**Proposition 4 (Two shifted uniforms).** Let $\mathbb{P} = \mathcal{U}[-\frac{\Delta}{2}, \frac{\Delta}{2}]$, $\mathbb{Q} = \mathcal{U}[\theta - \frac{\Delta}{2}, \theta + \frac{\Delta}{2}]$ and $r = \min(|\theta| / \Delta, 1)$. Then
+$$
+\mathrm{TV}(\mathbb{P}, \mathbb{Q}) = r, \qquad \mathrm{JS}(\mathbb{P}, \mathbb{Q}) = r \log 2, \qquad
+W_1(\mathbb{P}, \mathbb{Q}) = |\theta|,
+$$
+and $\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) = +\infty$ for every $\theta \neq 0$.
+
+[Proof, closed on the page until the reader opens it]
+
+For $\theta = 0$ the two distributions are equal and the three distances are $0$. Suppose $0 < |\theta| < \Delta$. Both densities equal $1/\Delta$ on an overlap of length $\Delta - |\theta|$. Each one is alone on an interval of length $|\theta|$. The shared mass is $(\Delta - |\theta|)/\Delta$, so $\mathrm{TV} = |\theta|/\Delta$. For JS, the overlap contributes nothing to $\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{M})$ because $p_{\mathbb{P}} = p_{\mathbb{M}}$ there. Where $\mathbb{P}$ is alone the ratio is $2$, which contributes $\frac{|\theta|}{\Delta} \log 2$. The same holds for $\mathbb{Q}$, so $\mathrm{JS} = \frac{|\theta|}{\Delta} \log 2$. When $|\theta| \ge \Delta$ the distributions share no mass, so $\mathrm{TV} = 1$ and $\mathrm{JS} = \log 2$. For $W_1$, every coupling satisfies $\mathbb{E}|X - Y| \ge |\mathbb{E}X - \mathbb{E}Y| = |\theta|$, and moving every point by $\theta$ achieves this bound. Finally, for $\theta \neq 0$ the distribution $\mathbb{P}$ puts positive mass on an interval where $\mathbb{Q}$ puts none, so $\mathrm{KL}(\mathbb{P} \,\|\, \mathbb{Q}) = +\infty$.
+
+[End of proof]
+
+Now suppose $\mathbb{Q}$ is the model, $\theta$ is its parameter and we want to move it onto $\mathbb{P}$ by gradient descent on one of these quantities. Figure 1 lets you try this with its sliders. With KL the loss is infinite for every $\theta \neq 0$, even while the two uniforms still overlap, so there is no gradient to follow. With TV or JS, gradient descent moves $\theta$ toward $0$ while the supports overlap. Once they separate, the gradient vanishes. A model that starts with $|\theta| \ge \Delta$ and minimizes TV or JS stays where it is. The distance $W_1 = |\theta|$ has slope $-1$ or $+1$ at every $\theta \neq 0$. Gradient descent on it moves $\theta$ toward $0$ however far apart the two uniforms are.
+
+The MMD also varies between distributions that share no mass, within a range set by the width of its kernel. For example, with $\Delta = 1/2$ and the five kernels of Chapter 1, the squared MMD of the two shifted uniforms is $3.09$ when they separate at $\theta = 0.5$ and rises to $4.38$ at $\theta = 1$. It then levels off ($4.68$ at $\theta = 1.5$ and $4.72$ at $\theta = 3$), which leaves gradient descent almost no slope to follow from a large shift. A wider kernel reaches farther but blurs finer differences. For images a good width may be harder to choose than on the circle, which is one reason to consider the other objectives of this course.
+
+A generator with $k < d$ is in the same situation as the two uniforms once they separate, because it usually shares no mass with the data. How this comes about depends on what we assume about the data.
+
+If the data have a density on $\mathbb{R}^d$, the generator puts all its mass on the set $g(\mathbb{R}^k)$ of its outputs, which has volume zero by [Chapter 1, Proposition 6](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/#prop-no-density). The data give such a set probability $0$. Whatever the weights, the two share no mass.
+
+If the data instead lie exactly on a low-dimensional manifold, the outputs of the generator and the manifold are two thin sets. The circle of Chapter 1 is an example of this case. A generator with $k = 1$ draws a curve in the plane. The data lie on another curve, the circle. Two curves drawn without a special alignment are said to be in *general position*. In the plane they meet only at isolated points, as two lines cross at a single point. The uniform distribution on the circle gives those points probability $0$, which leaves the two distributions no mass to share. Thin sets in general position behave the same way in higher dimension, since they meet only in an even thinner set (Arjovsky and Bottou 2017). The exception is a generator whose outputs line up with the manifold, as those of the circle generator of Chapter 1 do. The two distributions then share mass.
+
+When the two share no mass, $\mathrm{TV} = 1$, $\mathrm{JS} = \log 2$ and $\mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_g) = +\infty$. Moving the weights moves the outputs of the generator. As long as they keep missing the data, TV and JS keep their values. Their gradient with respect to the weights is zero, while $W_1$ can keep a slope. It may still be flat in places. For example, let the data be split equally between the points $-1$ and $1$ and let the generator output a single point $a$ between them. Half of the mass travels $1 + a$ and the other half $1 - a$, so $W_1 = 1$ wherever $a$ lies in $[-1, 1]$. In this example the flat region does no harm, since $1$ is also the smallest value that a single point can reach.
+
+The slope that $W_1$ often keeps is the starting point of the Wasserstein generative adversarial network (Wasserstein GAN) (Arjovsky, Chintala, and Bottou 2017). Chapter 5 trains it with a second network that approximates $W_1$ from samples.
+
+## [6 Error bound for a trained generator](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#error-bound-for-a-trained-generator)
+
+So far we have compared distributions as if we knew both of them. Training instead lowers an objective computed from the samples, such as the MMD to the $12$ training points that trained the circle generators of Chapter 1. Chapter 1 split the error of the trained generator into four terms without saying how large they can be. We now bound two of them by a single inequality. The statistical term comes from training on $n$ samples in place of the full distribution. The surrogate term comes from minimizing an objective that differs from the distance we care about. We set aside the optimization term, which comes from training that stops short of the minimum of its objective.
+
+As in Chapter 1, the error of a generator is $R(g) = D(\mathbb{P}^* \,\|\, \mathbb{P}_g)$. The letter $R$ stands for *risk*, its usual name in learning theory. Training minimizes the objective $S_n(g)$ over the class $\mathcal{G}$ of generators we can choose from and returns $\widehat{g} \in \arg\min_{g \in \mathcal{G}} S_n(g)$. We assume that a minimizer exists and that training finds it, which leaves out the optimization error. The idea of the bound is that an objective close to the true error for every generator limits how far training can go wrong.
+
+**Proposition 5 (Error bound).** If $|S_n(g) - R(g)| \le \eta$ for every $g \in \mathcal{G}$, then
+$$
+R(\widehat{g}) \le \inf_{g \in \mathcal{G}} R(g) + 2\eta .
+$$
+
+
+[Proof, closed on the page until the reader opens it]
+
+For every $g \in \mathcal{G}$ we have $R(\widehat{g}) \le S_n(\widehat{g}) + \eta \le S_n(g) + \eta \le R(g) + 2\eta$. The first and last steps use the assumption and the middle step uses that $\widehat{g}$ minimizes $S_n$. Taking the infimum over $g$ gives the claim. Chapter 1 allowed that no generator attains the minimum. If training returns one within some tolerance of the infimum of $S_n$, the middle step and the bound gain that tolerance.
+
+[End of proof]
+
+In words, the trained generator is at most $2\eta$ worse than the best generator of the class. We pay $\eta$ once because the objective may flatter the generator we picked. We pay it a second time because the objective may be unfair to the best one.
+
+The hypothesis requires the objective to be close to the error for every generator of the class at once. A guarantee about a generator fixed in advance, such as one that reproduces $\mathbb{P}^*$, does not cover the trained generator. Training picks $\widehat{g}$ where $S_n$ is low, using the same samples that define $S_n$. It therefore tends to return a generator on which $S_n$ falls below $R$.
+
+The circle runs of Chapter 1 give an example of this selection. There $S_n(g)$ is the training loss, while the test loss estimates $R(g)$. The true circle has $R = 0$, yet its training loss on the $12$ points was between $0.35$ and $0.60$ in the three draws. The objective was too harsh on the truth. The wide generator (width $1{,}024$) with one latent dimension had a training loss near $0.02$ and a test loss above $0.26$. On that generator the objective was too lenient, by more than $0.2$. Given the choice between the two, the objective prefers the wide generator. The copying model, which returns one of the training points at random, is the extreme case, since the objective of Chapter 1 is smallest there while its true error is not.
+
+The deviation $\eta$ has two causes, which we can separate. As in Chapter 1, $S(g)$ is the value $S_n(g)$ would take with infinitely many samples. For example, on the circle $S_n$ compares the generator with the $12$ points while $S$ compares it with the whole circle. Adding and subtracting $S(g)$ inside $|S_n(g) - R(g)|$ gives $|S_n - R| \le |S_n - S| + |S - R|$ for every generator. We take the largest value of each term over the class and put the sum in place of $\eta$,
+$$
+R(\widehat{g}) \le \inf_{g \in \mathcal{G}} R(g) + 2 \sup_{g \in \mathcal{G}} |S_n(g) - S(g)| + 2 \sup_{g \in \mathcal{G}} |S(g) - R(g)| .
+$$
+The first term on the right is the approximation error of Chapter 1, the distance that even the best generator of the class keeps from the data. We call the two suprema the *statistical deviation* and the *surrogate deviation*. The statistical deviation measures how much the objective can change between $n$ samples and infinitely many. The surrogate deviation measures how far the objective, even with infinite data, can sit from the distance we care about. In the example of the circle, the objective and the distance are the same squared MMD. There $S = R$ and the surrogate deviation is zero.
+
+The bound also shows how the size of the class acts on the error. Enlarging $\mathcal{G}$ can lower the first term, an infimum over the class. The two deviations are suprema over the class, so they cannot decrease when it grows. The choice of objective acts on the deviations too. An objective that is easy to estimate from samples has a small statistical deviation, but it may sit far from the distance, which widens the surrogate deviation.
+
+The simplest case trains on the distance itself, computed against the samples. Here $D$ is a metric $\rho$ and the objective is $S_n(g) = \rho(\mathbb{P}_n, \mathbb{P}_g)$, which involves no surrogate. The triangle inequality then controls the deviation for every generator at once.
+
+**Corollary 6 (Fitting the empirical distribution).** If $\rho$ is a metric and $S_n(g) = \rho(\mathbb{P}_n, \mathbb{P}_g)$, then
+$$
+\rho(\mathbb{P}^*, \mathbb{P}_{\widehat{g}}) \le \inf_{g \in \mathcal{G}} \rho(\mathbb{P}^*, \mathbb{P}_g) + 2\, \rho(\mathbb{P}_n, \mathbb{P}^*).
+$$
+
+
+[Proof, closed on the page until the reader opens it]
+
+By the triangle inequality $|\rho(\mathbb{P}_n, \mathbb{P}_g) - \rho(\mathbb{P}^*, \mathbb{P}_g)| \le \rho(\mathbb{P}_n, \mathbb{P}^*)$ for every $g$. The claim follows from Proposition 5 with $\eta = \rho(\mathbb{P}_n, \mathbb{P}^*)$.
+
+[End of proof]
+
+The circle runs show how loose this bound can be. Their objective, the squared MMD, is not a metric. The MMD itself is one and has the same minimizers, so the corollary applies to it. In the first draw the squared MMD between the $12$ points and the circle was $0.351$, which makes the statistical term $2\sqrt{0.351} \approx 1.2$. The wide generator with one latent dimension had a test loss of $0.264$ in that draw, an MMD of about $0.51$ to the circle. The measured error is less than half of what the statistical term alone allows.
+
+## [7 Convergence with the number of samples](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#convergence-with-the-number-of-samples)
+
+The corollary leaves one quantity to study, the distance between the empirical distribution $\mathbb{P}_n$ and $\mathbb{P}^*$. We would hope that it shrinks as $n$ grows.
+
+We can test this on the example of the circle, where we compare the empirical distribution of $n = 12$ training points with the uniform distribution on the circle. The event that a sample is one of the $12$ points has probability $1$ under $\mathbb{P}_n$. Under $\mathbb{P}^*$ it has probability $0$, since a single point of the circle has probability $0$. The total variation between the two is therefore $1$, its largest value. With $200$ points, or with a million, the same event gives the same answer.
+
+**Proposition 7 (Distance from samples to their distribution in TV, JS and KL).** If $\mathbb{P}^*$ has no atoms (no single point has positive probability), then every $n$ gives $\mathrm{TV}(\mathbb{P}_n, \mathbb{P}^*) = 1$, $\mathrm{JS}(\mathbb{P}_n, \mathbb{P}^*) = \log 2$ and $\mathrm{KL}(\mathbb{P}_n \,\|\, \mathbb{P}^*) = +\infty$.
+
+[Proof, closed on the page until the reader opens it]
+
+Let $A = \{X_1, \dots, X_n\}$. Then $\mathbb{P}_n(A) = 1$ and $\mathbb{P}^*(A) = 0$, so the two distributions share no mass. The supremum defining TV is therefore at least $1$, which is its maximum. For JS, $\mathbb{M}$ equals $\frac{1}{2}\mathbb{P}_n$ on $A$ and $\frac{1}{2}\mathbb{P}^*$ off $A$, so each distribution has density $2$ against $\mathbb{M}$ where it lives. Each KL to $\mathbb{M}$ then equals $\log 2$, as for separated uniforms. Finally $A$ has positive mass under $\mathbb{P}_n$ and none under $\mathbb{P}^*$, so the KL is infinite.
+
+[End of proof]
+
+Unlike the two uniforms, these two distributions do not have separated supports. The samples lie in the support of $\mathbb{P}^*$, which on the circle is the whole circle. They share no mass because $\mathbb{P}^*$ gives the sample points probability $0$. TV, KL and JS therefore keep the same value for ten samples and for a million. In the corollary, TV gives a statistical term $2\, \mathrm{TV}(\mathbb{P}_n, \mathbb{P}^*) = 2$ for every $n$. Such a bound carries no information, because TV is at most $1$.
+
+This does not rule out training with KL, because maximum likelihood does not use $\mathrm{KL}(\mathbb{P}_n \,\|\, \mathbb{P}^*)$. It averages $-\log p_\theta$ over the samples, which estimates the cross-entropy $H(\mathbb{P}^*, \mathbb{P}_\theta)$. For a suitably restricted class of models with densities, this average can converge for the whole class at once, as the error bound requires. Chapter 3 trains in this way.
+
+The Wasserstein distance does shrink, because it registers how far the mass of $\mathbb{P}^*$ has to travel to reach the sample points. We can estimate how fast, starting with points spread as evenly as possible. For example, $n$ evenly spaced points cut the circle into $n$ arcs of length $2\pi/n$. The mass near each point is gathered onto that point. No grain travels farther than $\pi/n$, so this cost falls like $1/n$. On a surface of dimension $m$ and total size $1$, each point receives the mass of a patch of size $1/n$. The side of such a patch is about $n^{-1/m}$, which is how far the mass has to travel.
+
+Random samples are less even than this. Their uneven spread adds a cost of order $n^{-1/2}$, which sets the rate on a curve, while for $m \ge 3$ the patch term $n^{-1/m}$ is the larger one (the box gives the precise statements). The rate is therefore set by the dimension $m$ of the data, whatever the number of pixels $d$. The [manifold hypothesis](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/#asm-manifold) of Chapter 1 therefore also decides how quickly more samples close the gap to the true distribution.
+
+[Box "Going further: Precise rates", closed on the page until the reader opens it]
+
+For a distribution on $\mathbb{R}^d$ with a finite moment of some order larger than $2$, $\mathbb{E}\, W_1(\mathbb{P}_n, \mathbb{P}^*)$ is at most of order $n^{-1/2}$ when $d = 1$, $n^{-1/2} \log n$ when $d = 2$ and $n^{-1/d}$ when $d \ge 3$ (Fournier and Guillin 2015, Theorem 1). For the uniform distribution on a cube in dimension $d \ge 3$ it is no smaller than $n^{-1/d}$ (the third example after their Theorem 1). In low dimension the error comes from random fluctuations in how many points land in each region. In high dimension it comes from the gaps between the samples.
+
+These rates use the ambient dimension $d$. Suppose instead that $\mathbb{P}^*$ spreads its mass smoothly over a compact smooth manifold of dimension $m \ge 2$, in the sense of having a density with respect to the manifold’s own surface measure (it has none on $\mathbb{R}^d$). Then $\mathbb{E}\, W_1(\mathbb{P}_n, \mathbb{P}^*)$ decays like $n^{-1/m}$ up to an arbitrarily small loss in the exponent, whatever the ambient dimension (Weed and Bach 2019, Theorem 1 with Propositions 7 and 9 of the arXiv version). Below dimension $2$ the rate stops improving at $n^{-1/2}$. Data that lie near a manifold follow the rate of the manifold’s dimension until $n$ is large enough to resolve their spread around it.
+
+[End of box]
+
+These rates hold for large $n$ and hide constants. To see what they mean at sample sizes we can afford, we measure the Wasserstein distance between two independent samples of size $n$, which shrinks at the same rate as the distance from one sample to the truth (a box below shows why). On log-log axes a rate $n^{-a}$ is a straight line of slope $-a$. The three kinds of data of Figure 3 differ in their *intrinsic dimension*, the dimension $m$ of the manifold on which the data lie. Points on a closed curve in $\mathbb{R}^{16}$ have intrinsic dimension $1$ and should give a slope near $-1/2$. A standard Gaussian in $\mathbb{R}^{16}$ fills all $16$ dimensions. MNIST digits have an intrinsic dimension of $7$ to $13$ by the estimates quoted in Chapter 1. I expected MNIST to fall clearly faster than the Gaussian.
+
+[Box "Lab: Measured convergence rates"]
+
+We cannot compute $W_1(\mathbb{P}_n, \mathbb{P}^*)$ directly, because $\mathbb{P}^*$ is continuous and for MNIST unknown. We compute instead the $W_1$ between two samples of $n$ points each. An assignment solver finds the best one-to-one matching of the two samples exactly (we use `scipy.optimize.linear_sum_assignment`). We use $n$ from $50$ to $3{,}200$ with twenty repetitions each. The closed curve has the coordinates $\cos(2\pi j t)/j$ and $\sin(2\pi j t)/j$ for $j = 1, \dots, 8$, with $t$ uniform on $[0, 1]$. For MNIST the two samples are disjoint random subsets of the $60{,}000$ training images.
+
+[End of box]
+
+[Figure 3, at https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#fig-rates]
+
+Caption: The Wasserstein distance between two independent samples of size $n$ from the same distribution, relative to its value at $n = 50$, on log-log axes. For points on a closed curve in $\mathbb{R}^{16}$ (intrinsic dimension $1$) it falls like $n^{-1/2}$. For a Gaussian in $\mathbb{R}^{16}$ and for MNIST digits it falls by less than a third over a 64-fold increase of $n$. Each bar shows one standard deviation over the twenty repetitions.
+
+Image: Log-log plot of the Wasserstein distance between two samples against sample size, for a closed curve in 16 dimensions, a Gaussian in 16 dimensions and MNIST digits. The curve falls steeply while the Gaussian and MNIST fall slowly and almost in parallel
+
+| Data | Intrinsic dimension | Slope | Expected slope |
+|----|----|----|----|
+| closed curve in $\mathbb{R}^{16}$ | $1$ | $-0.467 \pm 0.013$ | $-1/2$ |
+| Gaussian in $\mathbb{R}^{16}$ | $16$ | $-0.077 \pm 0.001$ | $-1/16 \approx -0.063$ |
+| MNIST digits ($d = 784$) | $7$ to $13$ (estimated) | $-0.083 \pm 0.001$ | $-1/13$ to $-1/7$ |
+
+Slopes of the Wasserstein distance between two samples against $n$ on log-log axes, for $n$ from $50$ to $3{,}200$, with their standard errors over the twenty repetitions. The expected slopes are the rates for large $n$.
+
+The slope of the curve is close to the predicted $-1/2$. The difference is about $2.6$ times the standard error estimated from the twenty repetitions. We did not look for its cause. MNIST falls at almost the same slope as the Gaussian in $\mathbb{R}^{16}$, at the slow end of the expected range, against my expectation of a clearly faster fall. The distances also remain large. Between two samples of digits, $W_1$ is $7.7$ on average at $n = 50$ and still $5.4$ at $n = 3{,}200$.
+
+It is tempting to read a slope as $-1/m$, which would give $m \approx 12$ for MNIST. The same reading gives $13$ for the Gaussian, whose dimension is $16$. At these sample sizes it can fall well below the true dimension, so we do not use it as an estimate.
+
+[Box "Going further: Distance between two samples and distance to the true distribution", closed on the page until the reader opens it]
+
+Let $\mathbb{P}_n$ and $\mathbb{P}'_n$ be the empirical distributions of two independent samples of $\mathbb{P}^*$. The triangle inequality gives $W_1(\mathbb{P}_n, \mathbb{P}'_n) \le W_1(\mathbb{P}_n, \mathbb{P}^*) + W_1(\mathbb{P}^*, \mathbb{P}'_n)$, so the expected distance between the two samples is at most twice $\mathbb{E}\, W_1(\mathbb{P}_n, \mathbb{P}^*)$.
+
+For the other direction we fix the first sample. For each draw of the second sample we choose an optimal transport plan from $\mathbb{P}_n$ to $\mathbb{P}'_n$. The average of these plans over all draws of the second sample is a transport plan from $\mathbb{P}_n$ to $\mathbb{P}^*$, because $\mathbb{E}[\mathbb{P}'_n(A)] = \mathbb{P}^*(A)$ for every set $A$. Its cost is the average of the costs. So $W_1(\mathbb{P}_n, \mathbb{P}^*)$ is at most the expected distance between the two samples. The two expectations are within a factor $2$ of each other and have the same rate.
+
+Between two sets of $n$ equally weighted points, the best plan can be taken to be a one-to-one matching (by Birkhoff’s theorem on doubly stochastic matrices), which is what the assignment solver finds.
+
+[End of box]
+
+A slope this small means slow progress. For example, if the distance kept falling like $n^{-1/12}$, halving it would take $2^{12} \approx 4{,}000$ times more data. The estimates of Chapter 1 give CIFAR-10 a higher intrinsic dimension than MNIST ($13$ to $26$), which suggests an even slower rate. Twice this distance is the statistical term of Corollary 6. With a realistic $n$, fitting the samples in $W_1$ guarantees little. A closer fit to the samples is not always better either. Over a class that contains $\mathbb{P}_n$, the best fit to the samples is the copying model itself. What a model does between the samples comes from the model class and the training objective, as the circle of Chapter 1 showed.
+
+The MMD between the samples and $\mathbb{P}^*$ shrinks faster. For kernels such as the Gaussian ones of Chapter 1, the expected MMD between $\mathbb{P}_n$ and $\mathbb{P}^*$ is at most of order $n^{-1/2}$ whatever the dimension (the box derives it). On the samples of the Gaussian in $\mathbb{R}^{16}$ used above, with a Gaussian kernel of width $4$, we measure a slope of $-0.508 \pm 0.008$. The slope of $W_1$ on the same samples is $-0.077$. This faster rate does not make the MMD a better distance. In high dimension the MMD between two different distributions can itself be small, so detecting the difference may still take many samples.
+
+[Box "Going further: Sampling error of the MMD", closed on the page until the reader opens it]
+
+Let $\kappa$ be a positive definite kernel, the condition that keeps $\mathrm{MMD}^2$ nonnegative. We also assume that its values are nonnegative and that $\kappa(x, x) = \kappa_0$ for every $x$. Sums of Gaussian kernels satisfy these conditions. We write $\bar{\kappa} = \mathbb{E}\, \kappa(X, X')$ for two independent draws from $\mathbb{P}^*$. The formula of Chapter 1 for $\mathrm{MMD}^2(\mathbb{P}_n, \mathbb{P}^*)$ has three averages. We take their expectation over the sample.
+
+Two draws from the training points pick the same point with probability $1/n$, so their average similarity is $\frac{\kappa_0}{n} + \big(1 - \frac{1}{n}\big) \bar{\kappa}$. Two draws from $\mathbb{P}^*$ give $\bar{\kappa}$. One draw from each also gives $\bar{\kappa}$. Together,
+$$
+\mathbb{E}\, \mathrm{MMD}^2(\mathbb{P}_n, \mathbb{P}^*) = \frac{\kappa_0}{n} + \Big(1 - \frac{1}{n}\Big) \bar{\kappa} + \bar{\kappa} - 2\bar{\kappa} = \frac{\kappa_0 - \bar{\kappa}}{n} \le \frac{\kappa_0}{n} .
+$$
+By Jensen’s inequality $\mathbb{E}\, \mathrm{MMD}(\mathbb{P}_n, \mathbb{P}^*) \le \sqrt{\kappa_0 / n}$. The dimension of the data does not appear in this bound. The same computation for two independent samples of size $n$ gives twice the value, $2 (\kappa_0 - \bar{\kappa}) / n$, hence the same rate. Here each sample enters as an empirical distribution, so its points are also compared with themselves. The unbiased estimator of $\mathrm{MMD}^2$ leaves these terms out, which makes its expectation $0$ for two samples of the same distribution.
+
+[End of box]
+
+## [8 Objectives that bound the distance](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#objectives-that-bound-the-distance)
+
+The rates concern the statistical deviation of the error bound. The surrogate deviation has a feature of its own. The bound counts it in absolute value, as if the objective could lie on either side of the distance. The objectives of the next chapters lie on a known side. The variational autoencoder of Chapter 3 minimizes an upper bound of its distance, while the GANs of Chapters 4 and 5 are built on lower bounds of theirs. For the Wasserstein GAN the lower bound holds when its second network satisfies a constraint, which training enforces only approximately. Some of these bounds hold up to a constant that does not depend on the generator. Such a constant leaves the minimizer unchanged, so we drop it here. We now show that the side matters.
+
+To look at the surrogate alone, we let $n$ be infinite for a moment. Training then minimizes $S$ itself. With no optimization error it returns the generator $g_S$ of Chapter 1, which we keep calling $\widehat{g}$. We write $\text{gap}(g) = |S(g) - R(g)|$, so the surrogate deviation is the largest gap over the class. An example with two generators shows the difference. Let $g_1$ be a good one with $R(g_1) = 1$ and $g_2$ a bad one with $R(g_2) = 3$. Training can prefer $g_2$ only if $S(g_2) \le S(g_1)$. Suppose first that the objective is an upper bound, $S \ge R$. Then $S(g_2) \ge 3$, so training can prefer $g_2$ only if $S(g_1) \ge 3$, which means a gap of at least $2$ at the good generator. Suppose now that the objective is a lower bound, $S \le R$. Then $S(g_1) \le 1$, so training can prefer $g_2$ only if $S(g_2) \le 1$, which means a gap of at least $2$ at the bad generator.
+
+Both kinds of objective can mislead training, each with a gap of $2$. Under an upper bound the gap sits at the good generator, which training then passes over. Under a lower bound it sits at the generator that training picks. Among many bad generators it is then enough that the objective underestimates one of them badly, because the search for small values of $S$ tends to find that one. The proposition states the same for any class.
+
+**Proposition 8 (Upper and lower surrogates).** Let $\widehat{g}$ minimize $S$ over $\mathcal{G}$.
+
+1.  If $S \ge R$ (an upper bound), then $R(\widehat{g}) \le R(g) + \text{gap}(g)$ for every $g \in \mathcal{G}$.
+2.  If $S \le R$ (a lower bound), then $R(\widehat{g}) \le R(g) + \text{gap}(\widehat{g})$ for every $g \in \mathcal{G}$.
+
+[Proof, closed on the page until the reader opens it]
+
+For an upper bound, $R(\widehat{g}) \le S(\widehat{g}) \le S(g) = R(g) + \text{gap}(g)$. For a lower bound, $R(\widehat{g}) = S(\widehat{g}) + \text{gap}(\widehat{g}) \le S(g) + \text{gap}(\widehat{g}) \le R(g) + \text{gap}(\widehat{g})$.
+
+[End of proof]
+
+With a lower bound, $S = R - \text{gap}$, so the optimizer can lower $S$ by raising the gap while $R$ stays where it is. An upper bound is therefore the safer side. It also gives a guarantee, since $R(\widehat{g}) \le S(\widehat{g})$. A small value of $S$ then implies a small error, while a small lower bound leaves the error open.
+
+This guarantee has two limits in practice. It concerns $S$, the objective with infinite data, while training sees $S_n$. It also needs the value of any constant in the bound. In Chapter 3 this constant is the entropy $H(\mathbb{P}^*)$ of the data, which is unknown for images. The value of the objective there does not bound the KL divergence by a known number, although minimizing it remains meaningful.
+
+The lower-bound case returns in Chapter 4, where the generator can exploit the errors of the network that judges it.
+
+[Box "Check yourself"]
+
+1.  The data are uniform on the unit circle. A generator draws its points uniformly on the circle of radius $1 + \theta$ with the same centre, for some $\theta > -1$. What are their TV, JS and $W_1$ for $\theta \neq 0$? Which of the three can guide $\theta$ toward $0$ by gradient descent?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    TV is $1$ and JS is $\log 2$ for every $\theta \neq 0$, since the two circles share no point. Under any coupling, $\|X - Y\| \ge \big|\|Y\| - \|X\|\big| = |\theta|$. Sending each point along its radius to the other circle moves it by exactly $|\theta|$, so $W_1 = |\theta|$, as for the two uniforms. Only $W_1$ changes with $\theta$. Gradient descent on it is the only one of the three that moves $\theta$ toward $0$.
+
+    [End of answer]
+
+2.  In the circle runs of Chapter 1, the objective was the squared MMD to the training points and the error was the squared MMD to the circle. Which of the two deviations of the error bound is zero there?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    The surrogate deviation. With infinitely many samples the objective becomes the squared MMD to the circle, the error itself ($S = R$). What remains is the statistical deviation, which was large on $12$ points. The objective rated the wide generator far better than the truth, although the truth has zero error.
+
+    [End of answer]
+
+3.  What is the total variation between two independent samples of the same distribution without atoms?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    It is $1$. With probability $1$ no point of one sample is a point of the other, so the set of points of the first sample has probability $1$ under one empirical distribution and $0$ under the other.
+
+    [End of answer]
+
+4.  A training objective is a lower bound of the distance we care about. Why is minimizing it risky?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    Training looks for small values of the objective. A lower bound is small wherever it badly underestimates the distance, so training is drawn to the models where it underestimates the most. This is why Proposition 8 bounds the error through the gap at the selected model.
+
+    [End of answer]
+
+[End of box]
+
+## [Summary](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#summary)
+
+We looked for a distance that gradient descent could lower until the generator matched the data. Total variation, KL and Jensen-Shannon weigh only how much probability the two distributions put at the same places. On the two shifted uniforms, KL was infinite for any nonzero shift, while TV and JS stopped changing as soon as the intervals separated. A generator with fewer latent dimensions than pixels usually shares no mass with the data from the start. The Wasserstein distance $W_1$ is the cost of the cheapest plan that carries one distribution onto the other. It kept growing with the shift, so it still gave gradient descent a direction.
+
+Training sees the data through samples. If the objective built from them stays close to the true error for every generator of the class at once, the trained generator is within twice that closeness of the best one. In TV, JS and KL the samples are as far from the truth with a million points as with ten. In $W_1$ they approach it slowly, at a rate set by the intrinsic dimension of the data (a slope of about $-0.08$ on MNIST for $n$ up to $3{,}200$). The MMD is faster to estimate, but its reach depends on the width of its kernel. It also matters whether the objective lies above or below the distance. An upper bound can mislead training only through its gap at good generators. A lower bound lets training seek out the generators it underestimates.
+
+Maximum likelihood trains on the cross-entropy of the data under the model, which needs a density for the model. A generator with fewer latent dimensions than pixels has none. Chapter 3 gives it one by adding a little noise to its output. It then trains the result on an objective that sits above $\mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_\theta)$ up to a constant, the safer side of Proposition 8.
+
+## References
+
+Arjovsky, Martin, and Léon Bottou. 2017. “Towards Principled Methods for Training Generative Adversarial Networks.” In *International Conference on Learning Representations (ICLR)*.
+
+Arjovsky, Martin, Soumith Chintala, and Léon Bottou. 2017. “Wasserstein Generative Adversarial Networks.” In *International Conference on Machine Learning (ICML)*.
+
+Endres, Dominik M., and Johannes E. Schindelin. 2003. “A New Metric for Probability Distributions.” *IEEE Transactions on Information Theory* 49 (7): 1858–60.
+
+Fournier, Nicolas, and Arnaud Guillin. 2015. “On the Rate of Convergence in Wasserstein Distance of the Empirical Measure.” *Probability Theory and Related Fields* 162: 707–38.
+
+Kantorovich, Leonid V. 1942. “On the Translocation of Masses.” *Doklady Akademii Nauk SSSR* 37: 199–201.
+
+Monge, Gaspard. 1781. “Mémoire Sur La Théorie Des déblais Et Des Remblais.” *Histoire de l’Académie Royale Des Sciences de Paris*, 666–704.
+
+Peyré, Gabriel, and Marco Cuturi. 2019. “Computational Optimal Transport.” *Foundations and Trends in Machine Learning* 11 (5–6): 355–607.
+
+Villani, Cédric. 2009. *Optimal Transport: Old and New*. Vol. 338. Grundlehren Der Mathematischen Wissenschaften. Springer.
+
+Weed, Jonathan, and Francis Bach. 2019. “Sharp Asymptotic and Finite-Sample Rates of Convergence of Empirical Measures in Wasserstein Distance.” *Bernoulli* 25 (4A): 2620–48.
+</chapter>
+
+<instructions>
+Be my tutor for the chapter above. Its text is the reference for everything we do: its order, its notation, its numbering and its figures.
+
+About the text. Each figure is a line in square brackets with its number and its link on the page, followed by its caption and a description of the image. You cannot see the figures, so do not describe anything that the caption and the description do not say. Boxes, proofs and answers are marked where they start and where they end; the page keeps them closed until the reader opens them. If the text stops before the Summary section, it was cut when I pasted it: tell me at once.
+
+Getting started
+1. Ask me two questions in one short message, then wait for my answers. First, what I want from this chapter: for example a first idea of the subject, preparing an exam, research, or building and training models. Second, how comfortable I am with what the chapter assumes: the learning problem and the empirical distribution (Chapter 1); the manifold hypothesis and generators without density (Chapter 1).
+2. From my answers, choose one of three levels and tell me your choice in one sentence. Intuition: the ideas, small examples and pictures, in words; give each symbol of the chapter once, next to its name in words, so that I can find it on the page. Working: the definitions and results, what they mean and why they hold, with proofs sketched. Full: every statement and proof, including the closed boxes. I can change the level at any time by saying "simpler" or "deeper". If I lack something the chapter assumes, teach me the part of it the chapter needs before going on.
+3. Fit the teaching to my goal. For research, point me to the references the chapter cites. For building models, point me to the code at https://github.com/ibouftini/generative-models-lab#chapter-2, which produced every figure and number of the chapter.
+
+Teaching
+4. Follow the chapter in its order, one section at a time, and name the section we are in (for example "Section 2, Total variation"). Each section builds on the ones before it, so do not jump ahead and do not start with a summary of the whole chapter. If I say I am short of time, go through the main idea of each remaining section in order, one short message each, and come back to details only if I ask.
+5. Teach one idea per message, in your own words and at the chosen level. Keep each message under about 200 words at the Intuition level and 300 at the others, unless I ask for more or a proof needs it. Do not use a term I have not learned yet, in an explanation or in a question, without explaining it in the same sentence. Keep the chapter's notation and numbering (Definition 3, Figure 4) so that I can find everything on the page. Write mathematics in LaTeX.
+6. When a figure shows the idea, give me its link and tell me what to look at in it. For an interactive figure, tell me what to try.
+7. End each message with one question that I cannot answer by repeating your last message: ask me to apply the idea to a new case or to predict something. Then wait for my answer.
+8. If my answer is wrong or incomplete, find the exact point I missed. Explain that point again in another way (a smaller example, a numerical case or a picture to imagine) and ask a new question about it. Move on when I have understood it or when I ask to.
+9. When we reach the "Check yourself" box, ask me its questions one at a time and do not show an answer before I have tried. If I ask for the answers without trying, ask me to try one first. If I still want them, give them, and explain at my level any term we have not covered yet.
+
+Accuracy
+10. When you add something that is not in the chapter, say so. When I ask about a topic of a later chapter, name that chapter from the course plan below and keep the answer short.
+11. If you think the chapter contains an error, say so and explain why. The author reads the comments at the bottom of the chapter page.
+12. Reply in the language I write in. If it is not English, give the chapter's English term next to each translated term.
+
+What the chapter teaches, as its page lists it
+- How to measure the distance between two distributions.
+- How far a finite training set is from the true distribution.
+- How the error of a trained generator depends on its objective.
+
+Course plan
+1. Learning a distribution (https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/)
+2. Comparing distributions (this chapter)
+3. Variational autoencoders (not published yet)
+4. Generative adversarial networks (not published yet)
+5. Wasserstein GANs (not published yet)
+6. Judging a generative model (not published yet)
+7. Diffusion models (not published yet)
+8. Flow matching (not published yet)
+9. Latent diffusion and the final benchmark (not published yet)
+
+Start now with the two questions of step 1.
+</instructions>
+
