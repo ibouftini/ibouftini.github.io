@@ -1,0 +1,766 @@
+/* ==========================================================================
+   Chapter reader (reader.js): the player at the bottom of the window, the
+   buttons that open it and the marks over the text.
+   Black, opaque and 10px corners, as the site's other floating elements.
+   ========================================================================== */
+:root {
+	--reader-ease: cubic-bezier(.22, 1, .36, 1);  /* the site's ease-out, no overshoot */
+}
+
+/* --------------------------------------------------------------------------
+   Marks: a layer over the chapter, blended with it. Multiply (light) and
+   screen (dark) tint the paper and leave the ink as it is, so the text keeps
+   its contrast and no box of the chapter can hide a mark.
+   -------------------------------------------------------------------------- */
+.post {
+	position: relative;
+}
+.reader-marks {
+	--mark-sentence: #e6eaee;
+	--mark-word: #bcc4cd;
+	--mark-hover: #f0f3f5;
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 2;
+	contain: layout size style;
+	width: 0;   /* the blended area is the marks alone, not the whole chapter */
+	height: 0;
+	mix-blend-mode: multiply;
+	pointer-events: none;
+}
+.theme-dark .reader-marks {
+	--mark-sentence: #23272b;
+	--mark-word: #4b535c;
+	--mark-hover: #16191c;
+	mix-blend-mode: screen;
+}
+.reader-marks > div {
+	opacity: 0;
+	transition: opacity .22s ease-out;
+}
+.reader-marks > .is-on {
+	opacity: 1;
+}
+.reader-sentence > div,
+.reader-hover > div,
+.reader-marks > .reader-word {
+	position: absolute;
+	top: 0;
+	left: 0;
+	border-radius: 5px;
+}
+.reader-sentence > div {
+	background: var(--mark-sentence);
+}
+.reader-hover > div {
+	background: var(--mark-hover);
+}
+.reader-marks > .reader-word {
+	background: var(--mark-word);
+	transition: transform .14s var(--reader-ease), width .14s var(--reader-ease), height .14s var(--reader-ease), opacity .16s ease-out;
+}
+.reader-marks > .reader-word.is-jump {
+	transition: none;
+}
+.reader-can-pick {
+	cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   Player
+   -------------------------------------------------------------------------- */
+.reader {
+	--reader-bg: black;
+	--reader-shadow: 0 8px 26px rgba(22, 24, 26, .22);
+	--reader-gap: calc(12px + env(safe-area-inset-bottom, 0px));
+	position: fixed;
+	bottom: var(--reader-gap);
+	left: var(--reader-x, 50%);
+	z-index: 993;  /* under the back-to-top button, the contents bar and the side menu */
+	color: white;
+	font-family: "Poppins", sans-serif;
+	font-size: .875rem;
+	line-height: 1.4;
+	visibility: hidden;
+	transform: translate(-50%, calc(100% + 24px));
+	transition: transform .45s var(--reader-ease), visibility .45s, bottom .4s var(--reader-ease);
+}
+/* The back-to-top button's bottom line, wherever the two show together */
+.reader.is-mini {
+	--reader-gap: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 576px) {
+	.reader {
+		--reader-gap: calc(24px + env(safe-area-inset-bottom, 0px));
+	}
+}
+.reader.is-open {
+	visibility: visible;
+	transform: translate(-50%, 0);
+}
+.reader svg {
+	flex: none;
+	width: 20px;
+	height: 20px;
+}
+.reader-dock {
+	position: relative;
+	margin: 0 auto;
+	overflow: hidden;
+	background: var(--reader-bg);
+	border-radius: 12px;
+	box-shadow: var(--reader-shadow);
+	transition: width .4s var(--reader-ease), height .4s var(--reader-ease), border-radius .4s var(--reader-ease);
+}
+.is-mini .reader-dock {
+	border-radius: 22px;
+}
+.reader-full,
+.reader-mini {
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	transition: opacity .2s ease-out .1s, visibility .3s;
+}
+.is-mini .reader-full,
+.reader:not(.is-mini) .reader-mini {
+	visibility: hidden;
+	opacity: 0;
+	transition-delay: 0s;
+}
+
+/* theme.css dresses every input as a form field (full width, a line under it): undone here */
+.reader input {
+	width: auto;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	background: none;
+	border: 0;
+	box-shadow: none;
+}
+.reader label {
+	margin: 0;
+}
+
+/* Alignment. Everything in the player sits on one horizontal axis (two when it is narrow) and ends on two vertical
+   edges, --reader-inset from its sides: icons by their ink, not by their button. The settings above use the same two
+   edges. A new part goes on these lines, never on one of its own.
+   Padding: what is seen (ink, text, the white button) stays --reader-inset from every side of its box. */
+.reader {
+	--reader-inset: 16px;
+}
+.reader button {
+	padding: 0;
+	background: none;
+	border: 0;
+	color: white;
+	font: inherit;
+	cursor: pointer;
+}
+.reader .reader-button {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	transition: background-color .15s ease-out;
+}
+@media (hover: hover) {
+	.reader :is(.reader-button, .reader-step-button:not(:disabled), .reader-grow-button):hover {
+		background: rgba(255, 255, 255, .16);
+	}
+}
+.reader-tune-button[aria-expanded="true"] {
+	background: rgba(255, 255, 255, .16) !important;
+}
+.reader button > * {
+	transition: scale .15s ease-out;
+}
+.reader button:active > * {
+	scale: .92;
+}
+.reader .reader-play-button {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	background: white;
+	border-radius: 8px;
+	color: black;
+}
+
+/* Play and pause: the two halves of the triangle turn into the two bars. The triangle sits by its mass centre. */
+.reader-glyph {
+	position: relative;
+	display: block;
+	width: 14px;
+	height: 14px;
+}
+.reader-glyph > span {
+	position: absolute;
+	inset: 0;
+	background: currentColor;
+	transition: clip-path .3s var(--reader-ease);
+}
+.reader-glyph > span:first-child {
+	clip-path: polygon(24% 7%, 62% 29.8%, 62% 70.2%, 24% 93%);
+}
+.reader-glyph > span:last-child {
+	clip-path: polygon(60% 28.6%, 96% 50%, 96% 50%, 60% 71.4%);
+}
+.is-playing .reader-glyph > span:first-child {
+	clip-path: polygon(14.3% 7.1%, 39.3% 7.1%, 39.3% 92.9%, 14.3% 92.9%);
+}
+.is-playing .reader-glyph > span:last-child {
+	clip-path: polygon(60.7% 7.1%, 85.7% 7.1%, 85.7% 92.9%, 60.7% 92.9%);
+}
+
+/* All controls on one line; narrow (phones): position and time, then the buttons */
+.reader-full {
+	display: grid;
+	grid-template: "controls line tune window" 32px / auto minmax(0, 1fr) auto auto;
+	align-items: center;
+	padding: 12px var(--reader-inset);
+}
+.reader-controls {
+	grid-area: controls;
+	display: flex;
+	gap: 6px;
+	margin: 0 14px 0 -9.5px;  /* the ink of the first icon on the edge */
+}
+.reader-line {
+	grid-area: line;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin-right: 8px;
+}
+.reader-time {
+	color: rgba(255, 255, 255, .88);
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	white-space: nowrap;
+}
+@supports (text-box: trim-both cap alphabetic) {
+	.reader :is(.reader-time, .reader-section, .reader-return-button > span, .reader-row > span:first-child, output),
+	.reader-start-button > span {
+		text-box: trim-both cap alphabetic;  /* centred by cap height, as the site's other buttons */
+	}
+	.reader .reader-choice label > span {
+		display: block;
+		height: auto;
+		padding-block: calc((24px - 1cap) / 2);
+		text-align: center;
+		text-box: trim-both cap alphabetic;
+	}
+}
+.reader-tune-button {
+	grid-area: tune;
+}
+.reader-window {
+	grid-area: window;
+	display: flex;
+	margin-right: -10.5px;
+}
+.is-narrow .reader-full {
+	grid-template: "line line line" 24px "tune controls window" 32px / 1fr auto 1fr;
+	row-gap: 9px;
+	padding-block: 9px var(--reader-inset);  /* 9px and half of what the 24px row leaves around the text: the inset */
+}
+.is-narrow .reader-line {
+	margin: 0;
+}
+.is-narrow .reader-controls {
+	gap: 12px;
+	margin: 0;
+}
+.is-narrow .reader-tune-button {
+	margin-left: -8.5px;
+}
+.is-narrow .reader-window {
+	justify-self: end;
+}
+
+/* Position: one bar per section, as long as the section takes to read */
+.reader-scrub {
+	position: relative;
+	flex: 1;
+	height: 24px;
+}
+.reader-track {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+.reader-track > span {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 4px;
+	overflow: hidden;
+	background: rgba(255, 255, 255, .32);
+	border-radius: 2px;
+	transition: height .2s var(--reader-ease), background-color .2s ease-out;
+}
+.reader-track > span[hidden] {
+	display: none;
+}
+.reader-track > span > i {
+	display: block;
+	height: 100%;
+	background: white;
+	transform: scaleX(0);
+	transform-origin: 0 50%;
+}
+.reader-track > .is-hover,
+.is-scrubbing .is-current {
+	height: 8px;
+	background: rgba(255, 255, 255, .48);
+}
+/* The real control is a range input laid over the bars: keys, touch and screen readers work as usual */
+.reader .reader-scrub input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+	touch-action: none;
+}
+.reader-scrub input::-webkit-slider-runnable-track {
+	height: 24px;
+	background: none;
+}
+.reader-scrub input::-moz-range-track {
+	background: none;
+}
+.reader-scrub input::-webkit-slider-thumb {
+	width: 4px;
+	height: 24px;
+	background: none;
+	-webkit-appearance: none;
+	appearance: none;
+}
+.reader-scrub input::-moz-range-thumb {
+	width: 4px;
+	height: 24px;
+	background: none;
+	border: 0;
+}
+/* The section under the pointer, named above the bar */
+.reader-section {
+	position: absolute;
+	bottom: calc(100% + 8px);
+	left: 0;
+	z-index: 1;
+	max-width: 100%;
+	padding: 9px 12px;
+	overflow: hidden;
+	background: var(--reader-bg);
+	border-radius: 8px;
+	box-shadow: var(--reader-shadow);
+	line-height: 1.3;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	pointer-events: none;
+	opacity: 0;
+	transform: translate(-50%, 4px);
+	transition: opacity .15s ease-out, transform .2s var(--reader-ease);
+}
+.reader-section.is-on {
+	opacity: 1;
+	transform: translate(-50%, 0);
+}
+
+/* Small form */
+.reader-mini {
+	display: flex;
+	align-items: center;
+	padding: 6px;
+}
+.reader .reader-ring-button {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+}
+.reader .reader-ring {
+	position: absolute;
+	inset: 0;
+	width: 32px;
+	height: 32px;
+	fill: none;
+	stroke: rgba(255, 255, 255, .32);
+	stroke-width: 2;
+	transform: rotate(-90deg);
+}
+.reader-ring circle + circle {
+	stroke: white;
+	stroke-dasharray: 1;
+	stroke-dashoffset: calc(1 - var(--reader-done, 0));
+}
+.reader-ring-button .reader-glyph {
+	width: 12px;
+	height: 12px;
+}
+.reader .reader-grow-button {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 3px 0 8px;
+	border-radius: 16px;
+}
+
+/* Settings, above the player: names on its left edge, controls on its right one, all 28px high */
+.reader-panel {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + 8px);
+	display: grid;
+	gap: 12px;
+	width: 336px;
+	max-height: calc(100vh - var(--reader-height, 0px) - 40px);
+	max-height: calc(100dvh - var(--reader-height, 0px) - 40px - env(safe-area-inset-bottom, 0px));
+	padding: var(--reader-inset);
+	overflow-y: auto;
+	background: var(--reader-bg);
+	border-radius: 12px;
+	box-shadow: var(--reader-shadow);
+	visibility: hidden;
+	opacity: 0;
+	transform: translateY(8px);
+	transition: transform .3s var(--reader-ease), opacity .15s ease-out, visibility .3s;
+}
+.is-narrow .reader-panel {
+	width: 100%;
+}
+.has-panel .reader-panel {
+	visibility: visible;
+	opacity: 1;
+	transform: none;
+}
+.reader-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 28px;
+}
+label.reader-row {
+	cursor: pointer;
+}
+/* Two settings, one shape: the same width and height */
+.reader-pair {
+	display: grid;
+	flex: none;
+	grid-template-columns: repeat(3, 1fr);
+	align-items: center;
+	width: 168px;
+	height: 28px;
+	padding: 2px;
+	background: rgba(255, 255, 255, .16);
+	border-radius: 8px;
+}
+.reader-pair output {
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	text-align: center;
+}
+.reader .reader-step-button {
+	display: grid;
+	place-items: center;
+	height: 24px;
+	border-radius: 6px;
+}
+.reader .reader-step-button:disabled {
+	opacity: .35;
+	cursor: default;
+}
+.reader .reader-step-button svg {
+	width: 16px;
+	height: 16px;
+}
+.reader-choice {
+	grid-template-columns: 1fr 1fr;
+}
+.reader-choice label {
+	position: relative;
+	cursor: pointer;
+}
+.reader-choice label > span {
+	display: grid;
+	place-items: center;
+	height: 24px;
+	border-radius: 6px;
+	transition: background-color .2s ease-out, color .2s ease-out;
+}
+.reader-choice input:checked + span {
+	background: white;
+	color: black;
+}
+.reader .reader-choice input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.reader .reader-switch {
+	position: relative;
+	flex: none;
+	width: 36px;
+	height: 20px;
+	background: rgba(255, 255, 255, .32);
+	border-radius: 10px;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+	transition: background-color .2s ease-out;
+}
+.reader .reader-switch::before {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 14px;
+	height: 14px;
+	background: white;
+	border-radius: 50%;
+	box-shadow: none;
+	transform: none;
+	transition: transform .25s var(--reader-ease), background-color .2s ease-out;
+}
+.reader .reader-switch:checked {
+	background: white;
+}
+.reader .reader-switch:checked::before {
+	background: black;
+	transform: translateX(16px);
+}
+.reader .reader-switch:focus-visible,
+.reader-choice input:focus-visible + span,
+.reader .reader-scrub input:focus-visible {
+	outline: 2px solid white;
+	outline-offset: 2px;
+	border-radius: 6px;
+}
+
+/* Back to the reading */
+.reader .reader-return-button {
+	position: absolute;
+	bottom: calc(100% + 8px);
+	left: 50%;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 20px 0 12px;
+	background: var(--reader-bg);
+	border-radius: 16px;
+	box-shadow: var(--reader-shadow);
+	white-space: nowrap;
+	visibility: hidden;
+	opacity: 0;
+	transform: translate(-50%, 10px);
+	transition: transform .3s var(--reader-ease), opacity .15s ease-out, visibility .3s;
+}
+.reader .reader-return-button.is-on {
+	visibility: visible;
+	opacity: 1;
+	transform: translate(-50%, 0);
+}
+.has-panel .reader-return-button.is-on {
+	visibility: hidden;
+	opacity: 0;
+}
+.reader-return-button svg {
+	width: 18px;
+	height: 18px;
+	transition: rotate .3s var(--reader-ease);
+}
+.reader-return-button.is-up svg {
+	rotate: 180deg;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons that open the player
+   -------------------------------------------------------------------------- */
+:is(.reader-start-button, .reader-rail-button, .reader-bar-button) {
+	border: 0;
+	color: white;
+	cursor: pointer;
+	transition: opacity .2s ease-out, visibility .2s, background-color .15s ease-out;
+}
+:is(.reader-start-button, .reader-rail-button, .reader-bar-button):focus {
+	color: white;
+}
+:is(.reader-start-button, .reader-rail-button, .reader-bar-button) svg {
+	display: block;
+	width: 20px;
+	height: 20px;
+}
+/* In the banner: on one row with the back button, the same height, on the banner's right margin */
+.reader-banner-row {
+	display: flex;
+	align-items: stretch;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: auto;
+}
+.reader-start-button {
+	display: inline-flex;
+	align-items: center;
+	gap: .4rem;
+	margin-left: auto;
+	padding: 0 1em;
+	background: white;
+	border-radius: 2em;
+	color: black;
+	font-family: "Poppins", sans-serif;
+	font-size: max(.875rem, clamp(.66rem, 1.9vw, .8rem));
+	font-weight: 500;
+}
+.reader-banner-row > .reader-start-button:focus {
+	color: black;
+}
+.reader-banner-row > .reader-start-button svg {
+	width: 16px;
+	height: 16px;
+}
+@media (hover: hover) {
+	.reader-start-button:hover {
+		background: #e4e4e7;
+	}
+}
+/* Desktop: in the corner of the contents */
+.post-toc-rail > .reader-rail-button {
+	position: absolute;
+	top: calc(1.5em + .6rem - 17px);   /* its centre on the line of the title beside it */
+	right: calc(1.6em - 7.7px);        /* its ink on the right edge of the list below */
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	background: none;
+	border-radius: 10px;
+}
+.post-toc-rail > .reader-rail-button:hover {
+	background: rgba(255, 255, 255, .14);
+}
+/* Phones and tablets: between the contents bar and the three dots, once those are fixed at the top */
+.reader-bar-button {
+	position: fixed;
+	top: 8px;
+	right: calc(20px + var(--bar-height, 50px));
+	z-index: 994;
+	display: none;
+	place-items: center;
+	width: var(--bar-height, 50px);
+	height: var(--bar-height, 50px);
+	padding: 0;
+	background: black;
+	border-radius: .5em;
+}
+.theme-dark .reader-bar-button {
+	background: #2a2c2f;
+}
+@media (max-width: 991.98px) {
+	.menu-floating:not(.reader-open) .reader-bar-button {
+		display: grid;
+	}
+	.has-reader.menu-floating:not(.reader-open) .post-toc-bar.fixed {
+		right: calc(28px + 2 * var(--bar-height, 50px));
+	}
+}
+.reader-open :is(.reader-start-button, .reader-rail-button) {
+	visibility: hidden;
+	opacity: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Room for the player: the end of the page, and the back-to-top button
+   -------------------------------------------------------------------------- */
+.reader-open .post-layout {
+	padding-bottom: calc(3em + var(--reader-room, 0px));
+}
+/* One row with the player: its height, its bottom line. It no longer rises with the footer meanwhile, since the page
+   gets the room above. */
+.back-to-top {
+	transition: opacity .4s cubic-bezier(.165, .84, .44, 1), transform .4s cubic-bezier(.165, .84, .44, 1), visibility .4s,
+		width .4s var(--reader-ease), height .4s var(--reader-ease), right .4s var(--reader-ease);
+}
+.reader-open .back-to-top {
+	bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+	width: var(--reader-row, 50px);
+	height: var(--reader-row, 50px);
+}
+/* On the row, a lift on hover would leave the line: the arrow moves, the button stays */
+.reader-open .back-to-top.is-visible:hover,
+.reader-open .back-to-top.is-visible:focus-visible {
+	transform: none;
+}
+.back-to-top > i {
+	transition: translate .3s var(--reader-ease);
+}
+.reader-open .back-to-top.is-visible:hover > i {
+	translate: 0 -3px;
+}
+@media (min-width: 576px) and (max-width: 991.98px) {
+	.reader-open .back-to-top {
+		right: 12px;
+	}
+	.reader-open:not(.reader-is-mini) .back-to-top {
+		width: var(--bar-height, 50px);
+	}
+	.reader .reader-full {
+		box-sizing: border-box;
+		min-height: var(--bar-height, 50px);
+		align-content: center;
+	}
+}
+/* Phones: it would cover the text being read while all the controls show */
+@media (max-width: 575.98px) {
+	.reader-open:not(.reader-is-mini) .back-to-top {
+		visibility: hidden;
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.reader,
+	.reader *,
+	.reader-marks *,
+	.back-to-top {
+		transition-duration: .01s !important;
+		transition-delay: 0s !important;
+	}
+}
+@media (forced-colors: active) {
+	.reader-dock,
+	.reader-panel,
+	.reader-return-button {
+		border: 1px solid;
+	}
+	.reader-marks {
+		mix-blend-mode: normal;
+		opacity: .4;
+		forced-color-adjust: none;
+	}
+}
+@media print {
+	.reader,
+	.reader-marks,
+	.reader-start-button,
+	.reader-rail-button,
+	.reader-bar-button {
+		display: none !important;
+	}
+}

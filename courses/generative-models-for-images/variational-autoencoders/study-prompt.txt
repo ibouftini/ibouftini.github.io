@@ -1,0 +1,905 @@
+I am studying a chapter of an online course and would like you to be my tutor for it. The chapter is "Variational autoencoders", Chapter 3 of 11 of the course "Generative Models for Images" by Imade Bouftini, published at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/ (text of Dec 26, 2026). Its full text is below between <chapter> and </chapter>, followed by my instructions.
+
+<chapter>
+Chapter 1 introduced one way to generate images, in which a network called the generator turns a vector of random numbers into an image. Chapter 2 compared several distances between probability distributions, which can serve to build the objective of such a generator. This chapter puts them together in a first model, the *variational autoencoder* (VAE) (Kingma and Welling 2014; Rezende, Mohamed, and Wierstra 2014).
+
+The training of a predictive model, such as a classifier or a regressor, offers a useful framework. The training set consists of pairs, each formed by an input and a target. The network computes an output from the input. Gradient descent reduces the difference between this output and the target.
+
+A generator can be described within this framework. Its input is a vector $z$ and its target is an image. The training images provide the targets. The vector $z$ that corresponds to each of them is unknown. If a vector were associated with each training image, the generator could be trained as a predictive model. This chapter is about how to learn this association together with the generator.
+
+[Box "Going further: Image generation before the variational autoencoder", closed on the page until the reader opens it]
+
+The first VAE dates from 2013. Other methods for generating images existed before it. An example is *texture synthesis*, which extends a small picture of a texture, such as bricks or grass. In the method of Efros and Leung (1999), the new image is filled pixel by pixel. For each pixel, the method searches the small picture for places whose surroundings are similar and copies the pixel found at one of them.
+
+*Autoregressive models* also proceed pixel by pixel. A network predicts the probability of each possible value of the next pixel from the previous ones. The value is then drawn from these probabilities. This can be done with a uniform random number $u$ between $0$ and $1$, by taking the smallest value whose cumulative probability reaches $u$. This rule is called the *generalized inverse* of the cumulative distribution function. NADE (Larochelle and Murray 2011) is an early example of such a model. PixelRNN and PixelCNN (Oord, Kalchbrenner, and Kavukcuoglu 2016) applied this approach to colour photographs in 2016, three years after the first VAE.
+
+[End of box]
+
+## [1 Autoencoders](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#autoencoders)
+
+A simple way to associate a vector with each training image is to draw it at random before training. The generator then learns to produce each image from its own vector. With this method, two similar images usually receive unrelated vectors. What the generator learns from the first image is then of little use for the second, so the training may come close to memorizing the pairs.
+
+Another way is to compute the vector from the image with a second network $e : \mathbb{R}^d \to \mathbb{R}^k$. This network is continuous, so two images that are close enough receive vectors that are close. The generator $g : \mathbb{R}^k \to \mathbb{R}^d$ takes the vector $e(X_i)$ as input and has the image $X_i$ as target. The two networks are trained together by minimizing the average squared error
+$$
+\frac{1}{n} \sum_{i=1}^{n} \big\| g(e(X_i)) - X_i \big\|^2 .
+$$
+The network $e$ is called the *encoder* and the vector $e(X_i)$ is the *code* of the image $X_i$. The values of the code are features that the encoder computes from the image. The generator is called the *decoder* in this setting because it recovers the image from its code. The encoder and the decoder form an *autoencoder*, whose objective above is the *reconstruction error*.
+
+The length $k$ of the code can be chosen with the help of the [manifold hypothesis](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/#asm-manifold) of Chapter 1. Under this hypothesis, images concentrate near a manifold whose intrinsic dimension $m$ is much smaller than the number of pixels $d$. A code of about $m$ numbers may then be enough to locate an image on this manifold. In the case of MNIST (LeCun et al. 1998), $m$ is estimated between $7$ and $13$ for $d = 784$ pixels (Pope et al. 2021). Figure 1 shows an autoencoder trained on these digits with codes of $k = 8$ numbers.
+
+[Figure 1, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-autoencoder]
+
+Caption: An autoencoder trained on MNIST. The encoder $e$ reduces the $784$ pixels of the image to a code of $8$ numbers (shaded cells). The decoder $g$ recovers the image from this code. The input is a test digit, which was not used for training. The output is close to the input, with some loss of fine detail.
+
+Image: Diagram of an autoencoder. A handwritten digit passes through narrowing layers to a code of 8 numbers, then through widening layers that recover a slightly smoother digit
+
+Training an autoencoder can thus be seen as a compression task in the classical sense. The encoder compresses the image into a short code and the decoder decompresses this code to recover the image. The reconstruction error measures what is lost between the two. In an image format such as JPEG, the two steps are designed in advance and serve for images of many kinds. An autoencoder learns them from the training images, which allows it to use the structure that these images have in common.
+
+[Box "Going further: Autoencoders and the training of deep encoders", closed on the page until the reader opens it]
+
+Autoencoders have also been used to train deep encoders. In the 2000s, gradient descent from random weights often led to poor solutions for deep networks (Hinton and Salakhutdinov 2006; Bengio et al. 2007). One method was to train the encoder layer by layer. The first layer is trained as a small autoencoder on the images. The second layer is trained in the same way on the codes produced by the first. The layers are then stacked and trained together on the final task, such as classification. The layer-by-layer stage uses images without labels, which are usually easier to collect.
+
+[End of box]
+
+The figure suggests that the decoder has learned part of this structure, since it recovers $784$ pixels from $8$ numbers for a digit outside the training set. It may also be able to produce new images from new codes. The decoder would then act as a generator, with codes drawn at random.
+
+To test this, we draw codes from $\mathcal{N}(0, I_8)$, as for the generators of Chapter 1, and pass them through the decoder. The generated images are evaluated with a digit classifier. It is a network with two convolutional layers and two fully connected layers, trained for three epochs on the $60{,}000$ training images of MNIST. It gives the correct digit for $98.9\%$ of the test images. An image counts as recognized when the classifier gives a probability above $90\%$ to one of the digits. This criterion does not measure the variety of the images, nor whether they copy the training images. It recognizes $97\%$ of the MNIST test images. This share is between $2\%$ and $3\%$ for the generated images in our three training runs.
+
+This result can be explained by the position of the codes. The reconstruction error measures how well each image is recovered from its code, which leaves the encoder free to choose where the codes lie in $\mathbb{R}^8$. In our runs, the codes of the training images have a median distance to the origin of about $9$. This distance is about $2.7$ for the codes drawn from $\mathcal{N}(0, I_8)$. The decoder therefore receives codes that are far from those it was trained on.
+
+## [2 Prior matching](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#prior-matching)
+
+The decoder can be expected to work well on codes that resemble those of the training images. In the test above, the new codes were drawn from $\mathcal{N}(0, I_8)$, while the encoder had placed the training codes in another region. The two would agree if the encoder were trained to give codes that follow $\mathcal{N}(0, I_8)$. A code drawn from this distribution would then resemble the training codes, so the decoder could transform it into an image.
+
+The distribution from which the new codes are drawn is called the *prior*. It is chosen before training. A common choice is $\mathcal{N}(0, I_k)$, which is easy to sample from and has a simple density. Bringing the codes of the encoder close to the prior during training is called *prior matching*.
+
+The variational autoencoder does this with two changes to the autoencoder, which work together. The first change concerns the encoder. For an image $x$, it predicts a mean $\mu(x) \in \mathbb{R}^k$ and a standard deviation $\sigma(x) \in (0, +\infty)^k$. The code of the image is then drawn from the Gaussian $\mathcal{N}(\mu(x), \operatorname{diag}(\sigma(x)^2))$, whose density is written $q(z \mid x)$. The second change concerns the objective. A new term, added to the reconstruction error, brings the Gaussian of each image close to the prior. It favours a mean close to $0$ and a covariance matrix close to the identity.
+
+The first change makes the second one possible. The new term is a KL divergence, which Chapter 2 showed to be infinite between a finite set of points and a distribution such as the prior ([Chapter 2, Proposition 7](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#prop-tv-empirical)). The proposition is stated for samples of the distribution, but the same argument applies to any finite set of points, because such a set has probability zero under a distribution without atoms. This would be the case with a single code for each image. Between two Gaussians with invertible covariance matrices, the KL divergence is finite and has a simple formula.
+
+Figure 2 illustrates the role of each term. With the reconstruction error alone, the codes can lie far from the prior. With the KL term alone, the images share the same Gaussian, so the decoder cannot tell which image to recover. With both terms, the Gaussians of the images cover the region of the prior and remain distinct.
+
+[Figure 2, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-prior-matching]
+
+Caption: Schematic view of a code space with two dimensions, for the same MNIST digits under three objectives. The dashed line surrounds the region of the prior $p(z)$ and the open circles are new codes drawn from it, at the same place in each panel. Left, the Gaussian of each image shrinks to a point (black) outside the prior. Middle, the Gaussians $q(z \mid X_i)$ share the region of the prior. Right, the images have the same Gaussian, which is the prior.
+
+Image: Three panels with the same dashed circle for the prior and the same five open circles for new codes. On the left, black points linked to digit images lie outside the dashed circle. In the middle, seven outlined discs, each holding a digit, overlap slightly and fill most of the dashed circle. On the right, one disc fills the circle and its centre is linked to a pile of digit images
+
+Generation depends on the codes of all the images taken together. These codes follow the average of the Gaussians of the $n$ training images,
+$$
+\bar{q}(z) = \frac{1}{n} \sum_{i=1}^{n} q(z \mid X_i) .
+$$
+The aim is to bring this average close to the prior, whose density is written $p(z)$. The KL divergence from $\bar{q}$ to the prior has no simple formula, because $\bar{q}$ combines $n$ Gaussians. It can be bounded with the divergences of the individual Gaussians,
+$$
+\mathrm{KL}\big(\bar{q} \,\|\, p\big) \ \le\ \frac{1}{n} \sum_{i=1}^{n} \mathrm{KL}\big(q(\cdot \mid X_i) \,\|\, p\big) .
+$$
+This inequality follows from the convexity of the KL divergence. The right-hand side can be computed one image at a time. Lowering it lowers an upper bound of the quantity we are interested in.
+
+The two sides can be far apart. For example, with $k = 1$, many Gaussians of standard deviation $0.1$ can have an average close to the prior when their means are well spread. Each of them is much narrower than the prior, so the right-hand side remains large. In this example, a code indicates quite precisely which images it may come from. The difference between the two sides measures this information (Hoffman and Johnson 2016). It is at most $\log n$, as shown in the box below. The KL term thus gives a cost to the information that the code holds about its image, while the reconstruction error decreases when the code holds more of it. Training looks for a balance between the two.
+
+[Box "Going further: The difference between the two sides", closed on the page until the reader opens it]
+
+We write $q_i$ for the density $q(\cdot \mid X_i)$. Since $\bar{q}$ is the average of the $q_i$, an expectation under $\bar{q}$ is the average of the expectations under the $q_i$. This gives
+$$
+\mathrm{KL}\big(\bar{q} \,\|\, p\big) = \frac{1}{n} \sum_{i=1}^{n} \mathbb{E}_{z \sim q_i}\left[ \log \frac{\bar{q}(z)}{p(z)} \right] .
+$$
+The difference between the two sides of the inequality is therefore
+$$
+\frac{1}{n} \sum_{i=1}^{n} \mathrm{KL}\big(q_i \,\|\, p\big) - \mathrm{KL}\big(\bar{q} \,\|\, p\big) = \frac{1}{n} \sum_{i=1}^{n} \mathbb{E}_{z \sim q_i}\left[ \log \frac{q_i(z)}{\bar{q}(z)} \right] .
+$$
+The average $\bar{q}$ contains the term $q_i / n$ and its other terms are non-negative, so $q_i(z) / \bar{q}(z) \le n$. The difference is then at most $\log n$, which gives
+$$
+\mathrm{KL}\big(\bar{q} \,\|\, p\big) \ \ge\ \frac{1}{n} \sum_{i=1}^{n} \mathrm{KL}\big(q_i \,\|\, p\big) - \log n .
+$$
+For the $60{,}000$ training images of MNIST, $\log n$ is about $11$ nats. When the average KL term is larger than this value, the codes of the training images cannot follow the prior exactly.
+
+[End of box]
+
+## [3 Model class](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#model-class)
+
+A generative model can be described by the images it can produce, the distance it is meant to reduce, the way it is trained and generates, and the origin of its errors. We follow this order for the variational autoencoder. The models of the later chapters are described in the same way.
+
+The objective of the last section combines the reconstruction error with a KL divergence. Its form was chosen for a practical reason, which leaves open why these two terms should be added and how much weight each should receive. Both questions can be answered by starting from the goal of Chapter 2, which is to reduce a distance between the distribution of the generated images and the distribution $\mathbb{P}^*$ of the data.
+
+The distance used here is the KL divergence from the data to the model. Chapter 2 related it to maximum likelihood, which trains a model by raising the density it gives to the training images ([KL and Jensen-Shannon divergences](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#kl-and-jensen-shannon-divergences)). This requires a model with a density. However, the decoder has fewer inputs than outputs ($k < d$), in which case the generated images have no density on $\mathbb{R}^d$ ([Chapter 1](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/#prop-no-density)).
+
+One can be obtained by adding Gaussian noise to the output of the decoder. The model then draws a code $Z$ from the prior and returns
+$$
+X = g_\theta(Z) + \sigma_{\text{dec}}\, \varepsilon, \qquad Z \sim \mathcal{N}(0, I_k), \quad \varepsilon \sim \mathcal{N}(0, I_d),
+$$
+where $\theta$ denotes the weights of the decoder, $\sigma_{\text{dec}} > 0$ is the level of the noise and $\varepsilon$ is independent of $Z$. We write $\mathbb{P}_\theta$ for the distribution of $X$. The images $g_\theta(z)$ given by the decoder form a set of dimension at most $k$. The noise spreads the generated images around it. The density tends to be high near this set and decreases far from it.
+
+This density can be written with the codes. For a given code $z$, the image $X$ follows the Gaussian $\mathcal{N}(g_\theta(z), \sigma^2_{\text{dec}} I_d)$, whose density is written $p_\theta(x \mid z)$. It is high when the decoder transforms $z$ into an image close to $x$. The density of the image $x$ under the model is the average of $p_\theta(x \mid z)$ over the codes of the prior,
+$$
+p_\theta(x) = \int_{\mathbb{R}^k} p_\theta(x \mid z)\, p(z)\, dz .
+$$
+An image thus has a high density when a large share of the codes gives images close to it. The *model class* of the variational autoencoder is the set of these distributions when $\theta$ varies.
+
+With the noise, every image has a positive and finite density. Its logarithm is defined, so maximum likelihood can be applied. The box below gives the precise statement.
+
+[Box "Going further: The log-likelihood of the noisy model", closed on the page until the reader opens it]
+
+**Proposition 1 (Bounds on the density).** For every $x \in \mathbb{R}^d$, $0 < p_\theta(x) \le (2\pi\sigma^2_{\text{dec}})^{-d/2}$ and
+$$
+\log p_\theta(x) \ge -\frac{d}{2} \log\big(2\pi\sigma^2_{\text{dec}}\big) - \frac{1}{2\sigma^2_{\text{dec}}}\, \mathbb{E}_{Z \sim p(z)} \big\|x - g_\theta(Z)\big\|^2 .
+$$
+If $\mathbb{E}\|X\|^2$ is finite for $X \sim \mathbb{P}^*$ and $\mathbb{E}\|g_\theta(Z)\|^2$ is finite for $Z \sim p(z)$, then $\mathbb{E}_{X \sim \mathbb{P}^*} |\log p_\theta(X)|$ is finite.
+
+[Proof, closed on the page until the reader opens it]
+
+The Gaussian density $p_\theta(x \mid z) = (2\pi\sigma^2_{\text{dec}})^{-d/2} \exp\big(-\|x - g_\theta(z)\|^2 / (2\sigma^2_{\text{dec}})\big)$ lies in $\big(0, (2\pi\sigma^2_{\text{dec}})^{-d/2}\big]$ for every $z$. Integrating against the prior, whose total mass is $1$, keeps $p_\theta(x)$ in the same interval. For the lower bound on the logarithm, write $p_\theta(x) = \mathbb{E}_{Z \sim p(z)}[p_\theta(x \mid Z)]$ and apply Jensen’s inequality to the concave logarithm,
+$$
+\log p_\theta(x) \ge \mathbb{E}_{Z \sim p(z)}\big[\log p_\theta(x \mid Z)\big]
+= -\frac{d}{2} \log\big(2\pi\sigma^2_{\text{dec}}\big) - \frac{1}{2\sigma^2_{\text{dec}}}\, \mathbb{E}_{Z \sim p(z)} \big\|x - g_\theta(Z)\big\|^2 .
+$$
+Therefore $\log p_\theta(x)$ lies between this lower bound and the constant $-\frac{d}{2}\log(2\pi\sigma^2_{\text{dec}})$, and
+$$
+\big|\log p_\theta(x)\big| \le \frac{d}{2} \big|\log\big(2\pi\sigma^2_{\text{dec}}\big)\big| + \frac{1}{2\sigma^2_{\text{dec}}}\, \mathbb{E}_{Z} \big\|x - g_\theta(Z)\big\|^2 .
+$$
+By $\|x - y\|^2 \le 2\|x\|^2 + 2\|y\|^2$, the expectation is at most $2\|x\|^2 + 2\,\mathbb{E}\|g_\theta(Z)\|^2$. Taking the expectation over $X \sim \mathbb{P}^*$ gives a finite bound under the two moment assumptions.
+
+[End of proof]
+
+[End of box]
+
+## [4 Distance and objective](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#distance-and-objective)
+
+### [4.1 The posterior of the codes](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#the-posterior-of-the-codes)
+
+Maximum likelihood requires the density $p_\theta(x)$ at each training image. Its integral has no closed form when the decoder is a neural network. A direct way to estimate it is to draw codes from the prior and to average $p_\theta(x \mid z)$ over them. This estimate converges to $p_\theta(x)$ as the number of codes increases. In practice, many of these codes give an image far from $x$, for which $p_\theta(x \mid z)$ is close to zero. The estimate then depends on a small number of codes, which may be missing from the draw.
+
+The codes that contribute to the density of $x$ are described by Bayes’ rule,
+$$
+p_\theta(z \mid x) = \frac{p_\theta(x \mid z)\, p(z)}{p_\theta(x)} .
+$$
+This distribution is called the *posterior*. It is high for the codes that are likely under the prior and that the decoder transforms into an image close to $x$. Its denominator is the density $p_\theta(x)$ that we want to estimate, so the posterior cannot be computed directly either.
+
+The encoder can provide an approximation of it. For an image $x$, it predicts a Gaussian whose codes allow the decoder to recover $x$. We now write its density $q_\phi(z \mid x)$, where $\phi$ denotes the weights of the encoder. The density of the image can be expressed with codes drawn from this Gaussian,
+$$
+p_\theta(x) = \int_{\mathbb{R}^k} \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)}\, q_\phi(z \mid x)\, dz
+= \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\left[ \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)} \right] .
+$$
+The first equality multiplies and divides the integrand by $q_\phi(z \mid x)$. The ratio in the expectation is a weight that corrects for the change of distribution. Estimating the density by averaging this weight over codes from the encoder is called *importance sampling*. It is often used to evaluate trained VAEs (Burda, Grosse, and Salakhutdinov 2016).
+
+The two estimates can be compared on MNIST. We use three VAEs trained on these digits with codes of $k = 8$ numbers, the same length as for the autoencoder of Figure 1. Their other settings are given in the section on the code length. With a finite number of codes, both tend to underestimate $\log p_\theta(x)$, so the higher estimate is likely to be the closer one. We computed both for $100$ test digits with each model. For the median digit, the estimate from $1{,}000$ codes of the encoder is about $100$ nats higher than the estimate from $100{,}000$ codes of the prior. The codes of the encoder therefore give a better estimate here with a hundred times fewer draws. It remains approximate, since a few of the $1{,}000$ codes carry most of the weight.
+
+### [4.2 The evidence lower bound](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#the-evidence-lower-bound)
+
+Maximum likelihood raises the average of $\log p_\theta(X_i)$ over the training images. With the codes of the encoder, the logarithm of the density of an image $x$ is
+$$
+\log p_\theta(x) = \log\, \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\left[ \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)} \right] .
+$$
+The logarithm is applied after the expectation. This makes it difficult to estimate from a few codes, because the logarithm of an average over these codes tends to be too low. An expectation of a logarithm is more convenient, since it can be estimated without bias from a single code.
+
+[Jensen’s inequality](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#prop-gibbs) relates the two. The logarithm is concave, so $\log \mathbb{E}[Y] \ge \mathbb{E}[\log Y]$ for a positive random variable $Y$. We apply it to the weight inside the expectation,
+$$
+\log p_\theta(x) \ \ge\ \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\left[ \log \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)} \right] = \mathcal{L}_{\theta, \phi}(x) .
+$$
+The density $p_\theta(x)$ is also called the *evidence*. The right-hand side is therefore named the *evidence lower bound* (ELBO). It depends on the decoder, the prior and the encoder, whose densities can all be computed.
+
+A lower bound is useful for training when it is close to the quantity it bounds. We now compute the difference between the two, with $\mathbb{E}_q$ for the expectation over $z \sim q_\phi(\cdot \mid x)$. By definition of the ELBO,
+$$
+\log p_\theta(x) - \mathcal{L}_{\theta, \phi}(x) = \log p_\theta(x) - \mathbb{E}_q\left[ \log \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)} \right] .
+$$
+The term $\log p_\theta(x)$ does not depend on $z$, so it can be moved inside the expectation,
+$$
+= \mathbb{E}_q\left[ \log p_\theta(x) - \log \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)} \right] .
+$$
+A difference of logarithms is the logarithm of a ratio,
+$$
+= \mathbb{E}_q\left[ \log \frac{p_\theta(x)\, q_\phi(z \mid x)}{p_\theta(x \mid z)\, p(z)} \right] .
+$$
+Bayes’ rule gives $p_\theta(x \mid z)\, p(z) = p_\theta(z \mid x)\, p_\theta(x)$ for the denominator,
+$$
+= \mathbb{E}_q\left[ \log \frac{p_\theta(x)\, q_\phi(z \mid x)}{p_\theta(z \mid x)\, p_\theta(x)} \right] .
+$$
+The density $p_\theta(x)$ cancels,
+$$
+= \mathbb{E}_q\left[ \log \frac{q_\phi(z \mid x)}{p_\theta(z \mid x)} \right] .
+$$
+This is the definition of the KL divergence from the encoder to the posterior.
+
+**Theorem 2 (Evidence lower bound).** Let $q_\phi(\cdot \mid x)$ be a positive density on $\mathbb{R}^k$ for which the expectations above are finite. Then
+$$
+\log p_\theta(x) = \mathcal{L}_{\theta, \phi}(x) + \mathrm{KL}\big(q_\phi(\cdot \mid x) \,\|\, p_\theta(\cdot \mid x)\big) .
+$$
+The KL divergence is non-negative, so $\mathcal{L}_{\theta, \phi}(x) \le \log p_\theta(x)$. The two are equal if and only if $q_\phi(z \mid x) = p_\theta(z \mid x)$ for almost every $z$.
+
+The left-hand side of the theorem does not depend on the encoder. For a fixed decoder, an increase of the ELBO therefore lowers the KL divergence by the same amount. This is how the encoder learns to approximate the posterior, although the posterior itself is not computed. For the VAEs of the last section, trained on MNIST, the difference is estimated at about $21$ nats for the median test digit. Its causes are studied in the section on the surrogate error.
+
+### [4.3 The two terms of the objective](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#the-two-terms-of-the-objective)
+
+The ELBO can be separated into two terms. We start from its definition,
+$$
+\mathcal{L}_{\theta, \phi}(x) = \mathbb{E}_q\left[ \log \frac{p_\theta(x \mid z)\, p(z)}{q_\phi(z \mid x)} \right] .
+$$
+The logarithm of a product is a sum of logarithms,
+$$
+= \mathbb{E}_q\left[ \log p_\theta(x \mid z) + \log \frac{p(z)}{q_\phi(z \mid x)} \right] .
+$$
+The expectation of a sum is the sum of the expectations,
+$$
+= \mathbb{E}_q\big[ \log p_\theta(x \mid z) \big] + \mathbb{E}_q\left[ \log \frac{p(z)}{q_\phi(z \mid x)} \right] .
+$$
+Inverting the ratio changes the sign of its logarithm,
+$$
+= \mathbb{E}_q\big[ \log p_\theta(x \mid z) \big] - \mathbb{E}_q\left[ \log \frac{q_\phi(z \mid x)}{p(z)} \right] .
+$$
+The last expectation is a KL divergence,
+$$
+\mathcal{L}_{\theta, \phi}(x) = \mathbb{E}_q\big[ \log p_\theta(x \mid z) \big] - \mathrm{KL}\big(q_\phi(\cdot \mid x) \,\|\, p\big) .
+$$
+
+
+The first term contains the reconstruction error. For a given code $z$, the image follows the Gaussian $\mathcal{N}(g_\theta(z), \sigma^2_{\text{dec}} I_d)$, whose density is
+$$
+p_\theta(x \mid z) = \frac{1}{(2\pi\sigma^2_{\text{dec}})^{d/2}} \exp\left( -\frac{\|x - g_\theta(z)\|^2}{2\sigma^2_{\text{dec}}} \right) .
+$$
+Its logarithm is
+$$
+\log p_\theta(x \mid z) = -\frac{1}{2\sigma^2_{\text{dec}}} \|x - g_\theta(z)\|^2 - \frac{d}{2} \log\big(2\pi\sigma^2_{\text{dec}}\big) .
+$$
+When the noise level is fixed, the last part is a constant that has no effect on training.
+
+The second term is the one used for prior matching. The encoder predicts a Gaussian of mean $\mu_\phi(x)$ and standard deviation $\sigma_\phi(x)$, for which it has a simple formula.
+
+**Property 3 (KL divergence from a Gaussian to the prior).** For $\mu \in \mathbb{R}^k$ and $\sigma \in (0, +\infty)^k$,
+$$
+\mathrm{KL}\big(\mathcal{N}(\mu, \operatorname{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I_k)\big) = \frac{1}{2} \sum_{j=1}^{k} \big(\mu_j^2 + \sigma_j^2 - 1 - \log \sigma_j^2\big) .
+$$
+
+
+[Proof, closed on the page until the reader opens it]
+
+Both densities are products over the $k$ coordinates. The logarithm of their ratio is then a sum over the coordinates, so the KL divergence is the sum of the KL divergences of the coordinates. For the coordinate $j$, let $Z \sim \mathcal{N}(\mu_j, \sigma_j^2)$. The logarithms of the two densities at $Z$ are
+$$
+-\frac{1}{2}\log(2\pi\sigma_j^2) - \frac{(Z - \mu_j)^2}{2\sigma_j^2} \qquad \text{and} \qquad -\frac{1}{2}\log(2\pi) - \frac{Z^2}{2} .
+$$
+Their difference is
+$$
+-\frac{1}{2}\log \sigma_j^2 - \frac{(Z - \mu_j)^2}{2\sigma_j^2} + \frac{Z^2}{2} .
+$$
+The KL divergence is the expectation of this difference. By definition of the variance,
+$$
+\mathbb{E}\big[(Z - \mu_j)^2\big] = \sigma_j^2 , \qquad \mathbb{E}\big[Z^2\big] = \operatorname{Var}(Z) + \mathbb{E}[Z]^2 = \sigma_j^2 + \mu_j^2 .
+$$
+Replacing the two expectations gives
+$$
+-\frac{1}{2}\log \sigma_j^2 - \frac{1}{2} + \frac{\sigma_j^2 + \mu_j^2}{2} = \frac{1}{2}\big(\mu_j^2 + \sigma_j^2 - 1 - \log \sigma_j^2\big) .
+$$
+The sum over $j$ gives the formula.
+
+[End of proof]
+
+Maximizing the ELBO is the same as minimizing its opposite. Without the constant, the objective of the variational autoencoder is
+$$
+\frac{1}{n} \sum_{i=1}^{n} \left( \frac{1}{2\sigma^2_{\text{dec}}}\, \mathbb{E}_{z \sim q_\phi(\cdot \mid X_i)} \big\|X_i - g_\theta(z)\big\|^2 + \mathrm{KL}\big(q_\phi(\cdot \mid X_i) \,\|\, p\big) \right) .
+$$
+This answers the two questions of the section on the model class. The reconstruction error and the KL term are added because their sum is, up to a constant, an upper bound on the negative log-likelihood of the images. Their relative weight is set by the noise level of the decoder. A small $\sigma^2_{\text{dec}}$ favours precise reconstructions, while a large one favours codes close to the prior.
+
+## [5 Training](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#training)
+
+The objective is minimized by gradient descent on the weights $\theta$ of the decoder and $\phi$ of the encoder. The KL term has a formula, so its gradient can be computed directly. The reconstruction error is an expectation over the codes. We write it for one image $x$ as $\mathbb{E}_{z \sim q_\phi(\cdot \mid x)}[\ell_\theta(z)]$, with
+$$
+\ell_\theta(z) = \frac{1}{2\sigma^2_{\text{dec}}} \|x - g_\theta(z)\|^2 .
+$$
+
+
+### [5.1 The gradient of the reconstruction error](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#the-gradient-of-the-reconstruction-error)
+
+For the decoder, the weights $\theta$ do not affect how the codes are drawn. The gradient can therefore move inside the expectation,
+$$
+\nabla_\theta\, \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\big[ \ell_\theta(z) \big] = \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\big[ \nabla_\theta\, \ell_\theta(z) \big] .
+$$
+It can be estimated by drawing a code from the encoder and computing the gradient for this code.
+
+For the encoder, the weights $\phi$ determine the distribution of the codes. This appears when the expectation is written as an integral,
+$$
+\nabla_\phi\, \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\big[ \ell_\theta(z) \big] = \nabla_\phi \int_{\mathbb{R}^k} \ell_\theta(z)\, q_\phi(z \mid x)\, dz = \int_{\mathbb{R}^k} \ell_\theta(z)\, \nabla_\phi\, q_\phi(z \mid x)\, dz .
+$$
+The gradient applies to the density, so the last integral is not written as an average over the codes of the encoder. The identity $\nabla_\phi\, q_\phi = q_\phi\, \nabla_\phi \log q_\phi$ turns it into one,
+$$
+\int_{\mathbb{R}^k} \ell_\theta(z)\, \nabla_\phi\, q_\phi(z \mid x)\, dz = \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\big[ \ell_\theta(z)\, \nabla_\phi \log q_\phi(z \mid x) \big] .
+$$
+This average can be estimated without bias from codes of the encoder, but the estimate usually has a high variance (Kingma and Welling 2014). It uses the value of $\ell_\theta$ at each code and does not use its gradient with respect to the code.
+
+The VAE uses this gradient, which usually gives a lower variance. Backpropagation then has to pass through the code to reach $\mu_\phi(x)$ and $\sigma_\phi(x)$. A code that is simply drawn at random gives no such path. One can be obtained by drawing the code in another way. Let $\varepsilon \sim \mathcal{N}(0, I_k)$ and define each coordinate of the code by
+$$
+z_j = \mu_j + \sigma_j\, \varepsilon_j ,
+$$
+where $\mu_j$ and $\sigma_j$ are the coordinates of $\mu_\phi(x)$ and $\sigma_\phi(x)$. This coordinate is Gaussian, with mean and variance
+$$
+\mathbb{E}[z_j] = \mu_j + \sigma_j\, \mathbb{E}[\varepsilon_j] = \mu_j , \qquad \operatorname{Var}(z_j) = \sigma_j^2\, \operatorname{Var}(\varepsilon_j) = \sigma_j^2 .
+$$
+The coordinates of $\varepsilon$ are independent, so those of the code are independent too. The code thus follows the Gaussian predicted by the encoder. The expectation over the codes becomes an expectation over $\varepsilon$,
+$$
+\mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\big[ \ell_\theta(z) \big] = \mathbb{E}_{\varepsilon \sim \mathcal{N}(0, I_k)}\big[ \ell_\theta\big(\mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon\big) \big] ,
+$$
+where $\odot$ is the product coordinate by coordinate. The distribution of $\varepsilon$ does not depend on $\phi$, so the gradient can move inside,
+$$
+\nabla_\phi\, \mathbb{E}_{z \sim q_\phi(\cdot \mid x)}\big[ \ell_\theta(z) \big] = \mathbb{E}_{\varepsilon \sim \mathcal{N}(0, I_k)}\big[ \nabla_\phi\, \ell_\theta\big(\mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon\big) \big] .
+$$
+The chain rule gives the gradient with respect to the two outputs of the encoder,
+$$
+\frac{\partial \ell_\theta}{\partial \mu_j} = \frac{\partial \ell_\theta}{\partial z_j} \cdot \frac{\partial z_j}{\partial \mu_j} = \frac{\partial \ell_\theta}{\partial z_j} , \qquad
+\frac{\partial \ell_\theta}{\partial \sigma_j} = \frac{\partial \ell_\theta}{\partial z_j} \cdot \frac{\partial z_j}{\partial \sigma_j} = \frac{\partial \ell_\theta}{\partial z_j}\, \varepsilon_j .
+$$
+Backpropagation then continues from these outputs to the weights of the encoder. This way of drawing the code is called the *reparameterization trick* (Kingma and Welling 2014; Rezende, Mohamed, and Wierstra 2014).
+
+[Box "Going further: Moving the gradient inside the expectation", closed on the page until the reader opens it]
+
+The exchange of the gradient and the expectation requires a condition. It is enough that $\ell_\theta(\mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon)$ is differentiable in $\phi$ and that, near each value of $\phi$, its gradient is bounded by a function of $\varepsilon$ with a finite expectation. The exchange then follows from the dominated convergence theorem. The same condition, written for $\theta$, applies to the decoder. With ReLU networks, the function is not differentiable everywhere. It is then enough that it is differentiable for almost every $\varepsilon$ and Lipschitz near each value of $\phi$, with a constant that has a finite expectation.
+
+[End of box]
+
+Figure 3 shows the complete computation for one image. The encoder predicts $\mu$ and $\sigma$, which are combined with the noise $\varepsilon$ to give the code. The decoder then transforms the code into an image. The KL term depends on $\mu$ and $\sigma$, while the reconstruction error compares the two images. Their sum is the negative ELBO up to a constant, so lowering it raises a lower bound on the log-likelihood of the image.
+
+[Figure 3, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-vae-overview]
+
+Caption: Computation of the objective of a variational autoencoder for one MNIST digit $x$. Solid arrows show the computation and dotted arrows show the gradient of the reconstruction error. This gradient passes through the code $z$ to reach $\mu$ and $\sigma$, then the encoder. The noise $\varepsilon$ is drawn separately and has no weights to train. The KL term has its own gradient, which goes directly to $\mu$ and $\sigma$. The image on the right was computed by a VAE with $k = 8$.
+
+Image: Computation graph. A digit enters the encoder, which gives mu and sigma. Sigma is multiplied by the noise epsilon. The result is added to mu to give the code z. The decoder turns z into a digit close to the first. A KL term is attached to mu and sigma. The squared error joins the two digits. Dotted arrows run back from the decoder through z to mu and sigma, then to the encoder. None goes to epsilon
+
+### [5.2 One code per image](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#one-code-per-image)
+
+Each training step draws one code for each image. The gradient obtained in this way is unbiased, since it is computed from a term whose expectation is the gradient we want. Its error is reduced by the average over the images of the minibatch. The value of the ELBO gives an idea of this reduction. For example, with the VAEs trained on MNIST with $k = 8$, the ELBO estimated from one code has a standard deviation of about $6$ nats for the median test digit. If the error is of this size for each image, the average over a minibatch of $128$ images has a standard deviation of about $6 / \sqrt{128} \approx 0.5$ nats.
+
+### [5.3 The training step](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#the-training-step)
+
+A training step applies the following operations to a minibatch of images.
+
+1.  The encoder computes $\mu_\phi(x)$ and $\log \sigma_\phi(x)^2$ for each image. Predicting the logarithm of the variance ensures that $\sigma_\phi(x)$ is positive.
+2.  A vector $\varepsilon$ is drawn for each image and gives the code $z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon$.
+3.  The decoder computes $g_\theta(z)$.
+4.  The objective is computed as the sum of the reconstruction error and the KL term, averaged over the minibatch.
+5.  The gradient is computed by backpropagation and the weights of the two networks are updated together.
+
+The objective can be written in PyTorch as follows.
+
+``` sourceCode
+def vae_loss(x, encoder, decoder, var_dec):   # x: one flattened image per row
+    mu, logvar = encoder(x)
+    eps = torch.randn_like(mu)
+    z = mu + torch.exp(0.5 * logvar) * eps
+    reconstruction = ((x - decoder(z)) ** 2).sum(dim=1) / (2 * var_dec)
+    kl = 0.5 * (mu ** 2 + logvar.exp() - 1 - logvar).sum(dim=1)
+    return (reconstruction + kl).mean()
+```
+
+The squared error is summed over the pixels, as in the logarithm of the Gaussian density. Some implementations average it over the pixels, which divides the reconstruction error by $d$. The KL term then has a relative weight $d$ times larger, with $d = 784$ for MNIST.
+
+### [5.4 Code length](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#code-length)
+
+Training requires a few settings chosen in advance, such as the length $k$ of the code. The manifold hypothesis suggests a value at least equal to the intrinsic dimension $m$ of the images, which is estimated between $7$ and $13$ for MNIST. We trained VAEs on MNIST with five code lengths, three times each.
+
+The following settings are used for all the MNIST models of the chapter, unless stated otherwise. The images are flattened to $784$ values between $0$ and $1$. The encoder has two hidden layers of $512$ and $256$ units with ReLU activations. The decoder has the same layers in reverse order, with a sigmoid at its output. The variance of the noise is $0.03$. Training lasts $30$ epochs with the Adam optimizer (Kingma and Ba 2015), a learning rate of $10^{-3}$ and minibatches of $128$ images.
+
+In the table, a coordinate of the code counts as used when its mean $\mu_j(x)$ varies from one test image to another (with a variance above $0.01$). The last column gives the share of recognized images among those generated from the prior, with the same criterion as for the autoencoder.
+
+| Code length $k$ | Squared error | Coordinates used | Recognized images |
+|----|----|----|----|
+| 2 | 27.4 | 2 | 73% |
+| 8 | 11.3 | 8 | 53% |
+| 16 | 6.6 | 16 | 46% |
+| 32 | 5.6 | 22 | 45% |
+| 128 | 6.0 | 21 to 43 | 45% |
+
+The squared error decreases up to $k = 32$. With $32$ or $128$ numbers, the encoder leaves some of them unused. Their Gaussians stay close to the prior, which costs little in the KL term. A code that is slightly too long therefore has a limited effect, whereas a code that is too short increases the error (from $5.6$ to $27.4$ with $k = 2$). About twice the estimated intrinsic dimension is a reasonable starting value, which gives $k$ between $14$ and $26$ for MNIST. The number of coordinates used then tells whether to change it. If all of them are used, a longer code may reduce the error. The last column shows the cost of this choice, since the share of recognized images is higher for short codes.
+
+### [5.5 Noise level](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#noise-level)
+
+The variance $\sigma^2_{\text{dec}}$ of the noise sets the weight of the reconstruction error relative to the KL term. Some implementations fix it and multiply the KL term by a weight $\beta > 0$, a model called the *$\beta$-VAE* (Higgins et al. 2017). With $E$ for the squared error and $\mathrm{KL}$ for the KL term, both averaged over the images, the objective becomes
+$$
+\frac{1}{2\sigma^2_{\text{dec}}}\, E + \beta\, \mathrm{KL} .
+$$
+Dividing an objective by a positive constant does not change the weights that minimize it. With the constant $\beta$, this gives
+$$
+\frac{1}{2\beta\sigma^2_{\text{dec}}}\, E + \mathrm{KL} .
+$$
+This is the objective of a VAE whose noise has variance $\beta\sigma^2_{\text{dec}}$. The weight $\beta$ and the variance of the noise are thus the same setting. We trained VAEs on MNIST with $k = 8$ and four values of this variance, three times each. The table gives the average results on the test images. The models with a variance of $0.03$ were trained again, so their results differ slightly from the previous table. The last column is the share of recognized images among those generated from the prior.
+
+| Variance of the noise | Squared error | KL term (nats) | Recognized images |
+|-----------------------|---------------|----------------|-------------------|
+| 0.003                 | 10.9          | 39             | 22%               |
+| 0.03                  | 11.2          | 26             | 51%               |
+| 0.3                   | 14.0          | 14             | 69%               |
+| 3                     | 46.8          | 0.8            | 18%               |
+
+With a variance of $3$, the KL term is close to zero and the code holds little information about the image. This is called *posterior collapse* (Bowman et al. 2016). The squared error approaches $53$, the value obtained by returning the average image for every input. From $0.003$ to $0.3$, the KL term decreases and the share of recognized images increases, while the reconstructions become less accurate.
+
+The share of recognized images could also increase because the decoder produces fewer kinds of images. This effect is small up to $0.3$. The rarest digit still represents more than $5\%$ of the recognized images, a share similar to the one obtained with $0.03$, and the images of a same digit are only slightly less varied. With a variance of $3$, some digits are never recognized.
+
+The ELBO gives a value between these extremes. For fixed networks, it is highest when
+$$
+\sigma^2_{\text{dec}} = \frac{E}{d} ,
+$$
+which is the average squared error per pixel (Rybkin, Daniilidis, and Levine 2021). The calculation is given in the box below. It can be recomputed at each training step from the images of the minibatch. It is then treated as a constant when the gradient is computed. On MNIST with $k = 8$, the variance recomputed in this way settles at about $0.013$. The squared error is then $10.9$ and the share of recognized images is $45\%$. This variance maximizes the ELBO for the current networks. A higher value may be preferred when the aim is to generate images, as the table shows.
+
+The higher share of recognized images has a cost in likelihood. With a variance of $0.3$, the density of the noise is at most $(2\pi \cdot 0.3)^{-392}$. The value of $\log p_\theta(x)$ is therefore at most $-248$ nats, whatever the decoder. With a variance of $0.03$, the ELBO of the models of the table is $442$ nats on average over the test images. The average of $\log p_\theta(x)$ is at least as high, so it exceeds the one obtained with $0.3$ by at least $690$ nats.
+
+This difference comes from the width of the noise. A variance of $0.3$ corresponds to a standard deviation of $0.55$ for each pixel, while the average squared error per pixel is only $0.018$ (a standard deviation of about $0.13$). The share of recognized images does not show this cost, since it is measured on the output of the decoder, without the noise. A model can therefore give more recognizable images and a lower likelihood (Theis, Oord, and Bethge 2016).
+
+[Box "Going further: The variance that maximizes the ELBO", closed on the page until the reader opens it]
+
+For fixed networks, the terms of the negative ELBO that depend on $v = \sigma^2_{\text{dec}}$ are
+$$
+J(v) = \frac{E}{2v} + \frac{d}{2} \log(2\pi v) .
+$$
+The derivative is
+$$
+J'(v) = -\frac{E}{2v^2} + \frac{d}{2v} = \frac{d v - E}{2v^2} .
+$$
+It is negative for $v < E/d$ and positive for $v > E/d$. The minimum is therefore reached at $v = E/d$.
+
+[End of box]
+
+### [5.6 Learning rate and batch size](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#learning-rate-and-batch-size)
+
+The learning rate has a large effect on the result. We trained the VAE with $k = 8$ on MNIST three times for each of three learning rates. The table gives the objective on the test images at the end of training.
+
+| Learning rate   | Test objective, lowest and highest run |
+|-----------------|----------------------------------------|
+| $10^{-4}$ | 256 to 259                             |
+| $10^{-3}$ | 211 to 212                             |
+| $10^{-2}$ | 293 to 363                             |
+
+With $10^{-4}$, the objective is still decreasing after $30$ epochs. With $10^{-2}$, it stops improving early and depends strongly on the run. The value $10^{-3}$ gives the best result here and is a common starting point with Adam. All these runs use minibatches of $128$ images, which is common practice. We did not compare other sizes.
+
+### [5.7 Starting values](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#starting-values)
+
+The table below gathers these choices as a starting point for other images. It assumes pixel values between $0$ and $1$.
+
+| Setting | Starting value | Reason | Sign that it should change |
+|----|----|----|----|
+| Code length | twice the estimated intrinsic dimension, or $32$ without an estimate | our runs on MNIST | all the coordinates are used (increase) |
+| Variance of the noise, to generate images | a fixed value above the average squared error per pixel ($0.3$ on MNIST) | our runs on MNIST | KL term close to zero (decrease) or poor images from the prior (increase) |
+| Variance of the noise, to reconstruct images | average squared error per pixel, recomputed at each step | maximizes the ELBO | KL term close to zero (fix a lower value) |
+| Learning rate | $10^{-3}$ with Adam | our runs on MNIST | the objective is unstable (decrease) or still falling at the end (increase, or train longer) |
+| Batch size | $128$ | common practice | the images do not fit in memory (decrease) |
+
+The measurements of this section were made on MNIST, so these values may have to change for other images. With a small training set, the objective on images kept aside should be followed from the beginning of training, for the reason given in the section on the statistical error.
+
+We tested the code length together with each of the two variances on MNIST. The recomputed variance gives the most accurate reconstructions and the lowest share of recognized images (below $40\%$). It is therefore a suitable start when the reconstructions are the aim. When the aim is to generate images, these runs favour a variance of $0.3$, for which this share is close to $70\%$. This choice accepts a lower likelihood, as explained in the section on the noise level. The encoder then uses about $10$ coordinates with $k = 16$ and with $k = 32$, so the choice of the code length has less effect. The box below gives the results.
+
+[Box "Going further: Test of the starting values on MNIST", closed on the page until the reader opens it]
+
+Each case was trained three times. The table gives the average results on the test images.
+
+| Code length $k$ | Variance of the noise | Squared error | Coordinates used | Recognized images |
+|----|----|----|----|----|
+| 16 | recomputed | 6.0 | 16 | 39% |
+| 16 | 0.3 | 13.0 | 9 to 10 | 69% |
+| 32 | recomputed | 4.3 | 25 to 28 | 37% |
+| 32 | 0.3 | 13.3 | 9 to 10 | 68% |
+
+With a variance of $0.3$, the recognized images are also distributed more evenly among the ten digits.
+
+[End of box]
+
+[Box "Going further: Other options found in VAE code", closed on the page until the reader opens it]
+
+The weight of the KL term is sometimes increased from $0$ to $1$ during the first epochs (Bowman et al. 2016). Another option, called *free bits*, stops penalizing the KL term of a group of coordinates when it is below a chosen number of nats (Kingma et al. 2016). Both aim to prevent posterior collapse at the beginning of training, when the decoder has not yet learned to use the code.
+
+The variance of the noise can also be a trained parameter. The term $\frac{d}{2} \log \sigma^2_{\text{dec}}$ of the Gaussian density must then be kept in the objective. Without it, the objective can always be lowered by increasing the variance.
+
+Many implementations for MNIST replace the squared error by the binary cross-entropy. It corresponds to pixels equal to $0$ or $1$. For grey pixels, it does not give a normalized density (Loaiza-Ganem and Cunningham 2019), so the values obtained cannot be compared with those of this chapter.
+
+[End of box]
+
+## [6 Sampling and results](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#sampling-and-results)
+
+The encoder is no longer needed after training. To generate an image, a code $z$ is drawn from the prior and passed through the decoder. We show $g_\theta(z)$, the mean of the model for this code, without adding the noise. The results on generated images in this chapter are all measured in this way.
+
+The length of the code changes what the encoder and the decoder can represent. This is difficult to see on MNIST, where a code of $8$ numbers cannot be drawn. We first leave the images for the circle of [Chapter 1](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/). Each data point is a point $x$ of the plane ($d = 2$) and the intrinsic dimension of the circle is $m = 1$. The generated points can then be drawn completely.
+
+We trained VAEs on $200$ points of the circle with a noise level $\sigma_{\text{dec}} = 0.1$. The code has $k = 1$ or $k = 2$ numbers, with three runs for each. Figure 4 shows $400$ points generated by one run of each. They are the outputs of the decoder, without the noise. With the noise, between $4\%$ and $5\%$ of the points would be farther than $0.2$ from the circle even if the decoder followed it exactly.
+
+[Figure 4, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-circle-latent]
+
+Caption: Points generated by VAEs trained on the circle (dashed), with $k = 1$ on the left and $k = 2$ on the right. The two black points are the same neighbours on the circle in both panels. With $k = 1$, the generated points leave a gap between them. With $k = 2$, the gap disappears, but some of the generated points lie inside the circle.
+
+Image: Two panels with the same dashed circle. On the left, the generated points cover the circle except a small gap between two black points. On the right, they cover the whole circle and some of them are scattered inside it
+
+### [6.1 One latent number](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#one-latent-number)
+
+With $k = 1$, the decoder transforms the line into a curve. The curve follows the circle closely, since fewer than $0.1\%$ of the generated points are farther than $0.2$ from it. The difficulty is on the side of the encoder, which has to place a closed circle on a line. For example, the two black points of the figure are neighbours on the circle, but their mean codes are $2.23$ and $-2.22$, at the two ends of the line. The circle is cut between them.
+
+With one latent number, any continuous encoder meets a difficulty of this kind. There are two opposite points of the circle that receive the same mean code, from which the decoder cannot recover both. The box below gives the proof. In our runs, one of these two points lies in the cut. The encoder crosses the line from one end to the other over a very short arc, whose points receive the codes of other parts of the circle. The largest distance between a point and its reconstruction is $1.99$, close to the diameter of the circle.
+
+[Box "Going further: Two opposite points with the same code", closed on the page until the reader opens it]
+
+Let $\mu(t)$ be the mean of the code given to the point of the circle at the angle $t$. We compare it with the code of the opposite point,
+$$
+h(t) = \mu(t) - \mu(t + \pi) .
+$$
+Half a turn later, this difference is
+$$
+h(t + \pi) = \mu(t + \pi) - \mu(t + 2\pi) .
+$$
+A full turn returns to the same point, so $\mu(t + 2\pi) = \mu(t)$ and
+$$
+h(t + \pi) = \mu(t + \pi) - \mu(t) = -h(t) .
+$$
+The function $h$ is continuous and takes opposite values at $t$ and $t + \pi$. By the intermediate value theorem, it is zero at some angle $t_0$ between the two,
+$$
+\mu(t_0) = \mu(t_0 + \pi) .
+$$
+The points at the angles $t_0$ and $t_0 + \pi$ are opposite on the circle and have the same mean code.
+
+[End of box]
+
+### [6.2 Two latent numbers](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#two-latent-numbers)
+
+With $k = 2$, the codes can form a closed loop. Neighbours on the circle keep neighbouring codes, so the circle does not have to be cut. The mean codes of the two black points are now at a distance of about $0.5$. The largest distance between a point and its reconstruction falls to $0.06$. This is what the second number adds, a code from which every point of the circle can be recovered.
+
+This has a cost for generation. The loop surrounds codes that do not correspond to any point of the circle. The prior also draws codes from this region, called a *hole*. The decoder transforms them into points inside the circle. About $9\%$ of the generated points are farther than $0.2$ from the circle in our runs, nearly all of them inside it. The next proposition shows that such codes exist as soon as a continuous encoder and a continuous decoder recover each point of the circle to within a distance of $1$. This is the case of our models with $k = 2$. With $k = 1$ the condition cannot hold, since two opposite points share a code.
+
+**Proposition 4 (A hole in the latent space).** Let $\mathbb{S}^1$ be the unit circle and let $\mu : \mathbb{S}^1 \to \mathbb{R}^k$ and $g : \mathbb{R}^k \to \mathbb{R}^2$ be continuous. If $\|g(\mu(x)) - x\| < 1$ for every $x \in \mathbb{S}^1$, there is a code $z$, on a segment between two codes $\mu(x_0)$ and $\mu(x)$, such that $g(z) = 0$, the centre of the circle.
+
+[Proof, closed on the page until the reader opens it]
+
+Fix a point $x_0$ of the circle. For $s \in [0, 1]$, consider the closed curve
+$$
+F_s(x) = g\big((1 - s)\, \mu(x_0) + s\, \mu(x)\big), \qquad x \in \mathbb{S}^1 .
+$$
+Suppose that $F_s(x) \neq 0$ for all $s$ and $x$. The number of turns of the curve $F_s$ around $0$ is then defined for every $s$. It is an integer that varies continuously with $s$, so it is constant.
+
+For $s = 0$, the curve is the single point $g(\mu(x_0))$, which makes $0$ turns.
+
+For $s = 1$, the curve is $F_1(x) = g(\mu(x))$. We deform it into the circle with $(1 - r)\, x + r\, F_1(x)$ for $r \in [0, 1]$. This deformation does not meet $0$, since
+$$
+\big\| (1 - r)\, x + r\, F_1(x) \big\| = \big\| x + r\, (F_1(x) - x) \big\| \ge 1 - r\, \| F_1(x) - x \| > 0 .
+$$
+The curve $F_1$ therefore makes the same number of turns as the circle itself, which is $1$. This contradicts the value $0$ found for $s = 0$.
+
+[End of proof]
+
+### [6.3 Comparison](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#comparison)
+
+The table gives the lowest and highest values of the three runs. The third line uses the difference between $\log p_\theta(x)$ and the ELBO, computed at $120$ regular points of the circle.
+
+|  | $k = 1$ | $k = 2$ |
+|----|----|----|
+| Largest reconstruction distance | 1.99 to 2.00 | 0.04 to 0.06 |
+| Generated points away from the circle | less than 0.1% | 9% |
+| Largest difference to the ELBO (nats) | 112 to 120 | 0.8 to 0.9 |
+| Average $\log p_\theta(x)$ (nats) | $-0.56$ to $-0.48$ | $-0.64$ to $-0.63$ |
+
+One latent number is enough for the decoder, in agreement with Chapter 1. The model with $k = 1$ even gives a slightly higher density to the points of the circle. The second number serves the encoder. It gives each point its own code and brings the ELBO close to $\log p_\theta(x)$ at every point, in exchange for a hole that the prior does not avoid.
+
+### [6.4 Codes of the prior on MNIST](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#codes-of-the-prior-on-mnist)
+
+We now return to MNIST, with the VAEs used to compare the code lengths. With $k = 2$, a code is a point of the plane, so the decoder can be explored directly. Figure 5 gives the image that corresponds to each code.
+
+[Figure 5, interactive on the page, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-latent-explorer]
+
+Caption: Decoder of a VAE with $k = 2$ trained on MNIST. Left, the plane of the codes. The black point is the code $z$ and can be moved with the mouse, a finger or the arrow keys. Each outline is fitted to one digit and surrounds $60\%$ of its mean codes, computed on $2{,}000$ test digits. Some of these codes are shown as small dots. The dashed circle contains $95\%$ of the codes drawn from the prior. Right, the image given by the decoder for this code.
+
+Image: A grid of digits decoded from codes spread over the plane of a VAE with two latent numbers. Neighbouring codes give similar digits
+
+Codes that are close to each other give similar digits. For example, a path from a $7$ to a $9$ passes through images that change gradually. Moving between two codes in this way is called *interpolation* in the latent space. Between the regions of two digits, the image can be a blurred mixture of both, which the classifier may not recognize. The outlines of the $4$ and the $9$ share about two thirds of their area. With two numbers, the encoder gives these two digits similar codes, so the decoder cannot always tell them apart.
+
+Longer codes cannot be drawn in this way, so we study them with the share of recognized images. This share was $73\%$ with $k = 2$ and $45\%$ with $k = 32$. Some of these images are shown in Figure 6.
+
+[Figure 6, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-prior-digits]
+
+Caption: Digits generated from the prior by four VAEs trained on MNIST, one run for each. Each row shows the first ten images, without selection. In the first three rows, the variance of the noise is $0.03$. With $k = 2$, most digits are readable but blurred. With $k = 32$, the strokes are sharper but several images are not digits. In the last row, $k = 32$ with a variance of $0.3$, more of them are readable.
+
+Image: Four rows of ten generated digits. The row for k = 2 is blurred and mostly readable. The row for k = 8 mixes digits and unclear shapes. The row for k = 32 has sharp strokes and several shapes that are not digits. The last row, k = 32 with a variance of 0.3, is mostly readable
+
+The circle suggests an explanation. The prior may draw codes from regions where the encoder places few training images, so the decoder has not learned what to do with them.
+
+This can be tested by drawing codes in two ways for the same decoder. The codes are first drawn from the prior, as for generation. They are then drawn near the training images, by choosing an image at random and drawing a code from its Gaussian $q_\phi(\cdot \mid X_i)$. The table gives the share of recognized images in both cases, with $2{,}000$ new codes for each of the three runs. The first column differs by about one point from the earlier table because the codes were drawn again.
+
+| Code length $k$ | Codes from the prior | Codes near the training images |
+|----|----|----|
+| 2 | 74% | 83% |
+| 8 | 52% | 94% |
+| 16 | 46% | 95% |
+| 32 | 45% | 95% |
+| 128 | 46% | 95% |
+
+For $k \ge 8$, the images decoded from codes near the training images are recognized almost as often as real digits ($97\%$). The lower share obtained with the prior therefore comes from the position of its codes. The images of the last column remain close to the training images, so this way of drawing codes serves as a test and does not replace the prior for generation.
+
+The same conclusion appears in the densities. Prior matching aims to bring the average $\bar{q}(z)$ of the Gaussians of the training images close to $p(z)$. With $k = 8$, however, $\bar{q}(z)$ is less than a tenth of $p(z)$ for all the codes that we drew from the prior. With $k = 2$, this happens for $13\%$ to $17\%$ of them. The Gaussians of the $60{,}000$ training images can cover most of the region of the prior in two dimensions, but this region may become too large for them when $k$ increases.
+
+The regions where $\bar{q}(z)$ is much lower than $p(z)$ play the same role as the hole of the circle, although their origin may be different. On the circle, the hole follows from the shape of the data. On MNIST, the test shows that the prior and the training codes differ, without telling which part of the difference comes from the shape of the data. The box below relates this difference to the KL term and to the recognized images.
+
+[Box "Going further: Density of the training codes and of the prior", closed on the page until the reader opens it]
+
+A part of the difference between $\bar{q}$ and the prior can be predicted from the KL term. As shown in the section on prior matching, the KL divergence from $\bar{q}$ to the prior is at least the average KL term minus $\log n$, which is about $11$ nats here. On the training images, the average KL term is about $9$ nats with $k = 2$, so this bound does not exclude a good agreement. With $k = 8$, it is about $26$ nats. The divergence is then at least $15$ nats.
+
+A higher variance of the noise reduces this bound. With $k = 8$ and a variance of $0.3$, the average KL term is about $14$ nats and the divergence is at least $3$ nats.
+
+The ratio $\bar{q}(z) / p(z)$ also helps to predict which codes give a recognized image, but only for short codes. We separated the codes of the prior into two halves according to this ratio. With $k = 8$, $59\%$ of the images are recognized in the half with the higher ratio, against $44\%$ in the other. For $k \ge 16$, the half with the higher ratio is not recognized more often. The ratio alone therefore does not explain the results for long codes.
+
+[End of box]
+
+### [6.5 Test for other images](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#test-for-other-images)
+
+The same test can be applied to a VAE trained on other images. It requires a way to judge the generated images, such as a classifier or a visual inspection. The two ways of drawing codes then lead to different decisions.
+
+| Codes from the prior | Codes near the training images | Possible change |
+|----|----|----|
+| good images | good images | none |
+| poor images | good images | shorter code, or higher variance of the noise |
+| poor images | poor images | longer code, or larger networks |
+
+In the second case, the decoder works and the codes of the prior are too far from the training codes. A shorter code reduces the region to cover, but it increases the reconstruction error. A higher variance of the noise gives more weight to the KL term, with the same effect on the error. For example, with $k = 8$, the share of recognized images increases from $51\%$ to $69\%$ when the variance goes from $0.03$ to $0.3$. The average KL term falls from $26$ to $14$ nats, so the Gaussians of the training images are closer to the prior. Another solution is to keep the VAE and to replace the prior after training by a distribution fitted to the training codes (Dai and Wipf 2019). With a single Gaussian, the share of recognized images increases from $53\%$ to $60\%$ for $k = 8$. A more flexible distribution may do better. Chapter 4 learns such a distribution. Latent diffusion, introduced in Chapter 10, follows the same idea.
+
+## [7 Sources of error](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#sources-of-error)
+
+[Chapter 1](https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/) separated the error of a generator into four terms. The distance used here is $\mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_\theta)$. Each term can be related to a choice made in this chapter, which indicates what to change when the generated images are not satisfactory. The terms themselves are not computed here. The approximation error depends on the density of the data, which is unknown for images. The three other terms involve generators that minimize a criterion exactly, which training does not provide. We therefore measure a related quantity for each term, such as the density, the ELBO or the objective. These measurements help to find the origin of an error, but they do not give the value of the term. Unless stated otherwise, the measurements of this section are made on MNIST.
+
+### [7.1 Approximation error](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#approximation-error)
+
+The approximation error depends on the model class. For a VAE, this class is set by the decoder network, the length of the code and the noise. For example, a code of $k = 2$ numbers may be too short to locate a digit. The density of the test digits can be compared for two code lengths. With $k = 2$, the average of $\log p_\theta(x)$ is about $224$ nats (the integral over the codes is computed on a grid of the plane). With $k = 32$, the ELBO already reaches $513$ nats and $\log p_\theta(x)$ is at least as high. The two models were trained in the same way, so most of this difference can be attributed to the model class.
+
+The squared error gives the same order here ($27$ with $k = 2$ and $5.6$ with $k = 32$). It is however an indirect sign, because it also depends on the encoder. On the circle, the model with $k = 1$ had the largest reconstruction distance, although it gave a slightly higher density to the points.
+
+The noise level also belongs to the model class. With a variance of $3$, the model can explain the differences between the digits by the noise and has little use for the code. In this case, posterior collapse can be attributed to the noise level.
+
+### [7.2 Surrogate error](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#surrogate-error)
+
+The surrogate error appears because training uses the ELBO in place of $\log p_\theta(x)$. The relation between the two is given by Theorem 2,
+$$
+-\mathcal{L}_{\theta, \phi}(x) = -\log p_\theta(x) + \mathrm{KL}\big(q_\phi(\cdot \mid x) \,\|\, p_\theta(\cdot \mid x)\big) .
+$$
+We take the average of this equality over the images and assume that the data have a density. The box below gives the details and the case without a density. The first term on the right becomes $\mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_\theta)$, up to a constant that depends only on the data. The second term is non-negative. Up to the same constant, the objective is therefore an upper bound on the distance. This is the favourable case of [Chapter 2](https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/#prop-bound-direction), in which the objective cannot fall below the distance. The constant is unknown for images, so the value computed during training does not tell how small the distance is.
+
+[Box "Going further: The objective as an upper bound on the distance", closed on the page until the reader opens it]
+
+We take the average of the equality above over the images $X \sim \mathbb{P}^*$ and add $\mathbb{E}[\log p^*(X)]$ to both sides, where $p^*$ is the density of the data. We assume here that this density exists. The left-hand side becomes
+$$
+S(\theta, \phi) = \mathbb{E}\big[ \log p^*(X) - \mathcal{L}_{\theta, \phi}(X) \big] .
+$$
+On the right-hand side, the first two terms form the distance that we want to reduce,
+$$
+\mathbb{E}\big[ \log p^*(X) - \log p_\theta(X) \big] = \mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_\theta) .
+$$
+The objective is therefore
+$$
+S(\theta, \phi) = \mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_\theta) + \mathbb{E}\Big[ \mathrm{KL}\big(q_\phi(\cdot \mid X) \,\|\, p_\theta(\cdot \mid X)\big) \Big] .
+$$
+The last term is non-negative, which gives the upper bound. The term $\mathbb{E}[\log p^*(X)]$ does not depend on $\theta$ or $\phi$, so minimizing $S$ is the same as minimizing the average of $-\mathcal{L}_{\theta, \phi}(X)$.
+
+If the images lie exactly on a manifold of smaller dimension, they have no density and $\mathrm{KL}(\mathbb{P}^* \,\|\, \mathbb{P}_\theta)$ is infinite for every $\theta$. The objective then remains an upper bound on the average of $-\log p_\theta(X)$, up to a constant.
+
+[End of box]
+
+The bound exceeds the distance by the average of the KL divergence from the encoder to the posterior. This difference has two causes. The posterior may be far from any Gaussian. The encoder may also fail to give the best Gaussian for an image, since a single network has to predict the Gaussians of all the images. This second part is called the *amortization gap* (Cremer, Li, and Duvenaud 2018).
+
+The two parts can be separated by keeping the decoder fixed and optimizing the mean and the standard deviation directly for each image. For the VAEs with $k = 8$, the difference then falls from about $21$ nats to about $1$ nat for the median test digit. In these models, it therefore comes mainly from the encoder network. On training digits, the difference is smaller (about $14$ nats for the median digit) and also falls below $1$ nat with the best Gaussian. A part of the $21$ nats therefore seems to come from applying the encoder to images it was not trained on. The circle with $k = 1$ is another example. The largest difference to the ELBO, close to $120$ nats, falls below $1$ nat with the same method. The decoder can represent the points near the cut, but a continuous encoder crosses the line there and gives them unsuitable codes. A large difference to the ELBO does not imply a poor model, since the average density at the points of the circle is slightly higher here than with $k = 2$.
+
+A larger encoder may reduce the amortization gap. A more flexible distribution acts on the other cause.
+
+### [7.3 Statistical error](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#statistical-error)
+
+The statistical error comes from the finite number of training images. To measure its effect, we trained the VAE with $k = 8$ on $100$ to $60{,}000$ images of MNIST, with the same number of gradient steps and three runs for each size. The table gives the average objective at the end of training, on the training images and on the test images.
+
+| Training images | Objective, training images | Objective, test images | Copies |
+|-----------------|----------------------------|------------------------|--------|
+| 100             | 14                         | 709                    | 17%    |
+| 1,000           | 42                         | 448                    | 0%     |
+| 10,000          | 146                        | 282                    | 0%     |
+| 60,000          | 194                        | 213                    | 0%     |
+
+With fewer images, the objective is lower on the training images and higher on the test images. The last column gives the share of generated images that are copies, with the criterion of Chapter 1. An image counts as a copy when it is closer to a training image than $99\%$ of the test images are. Copies appear with $100$ images, as they did for the generators of Chapter 1 trained on few points. The share of recognized images does not show this problem. It is higher with $100$ training images ($67\%$) than with $60{,}000$ ($52\%$). The two shares should therefore be read together.
+
+The objective on images kept aside is a way to detect this error. With $1{,}000$ images, it reaches its lowest value ($381$) after about $900$ steps out of $14{,}000$ and then increases. With $10{,}000$ images, the lowest value ($261$) comes later, after about $4{,}500$ steps. Training can be stopped when the lowest value is reached.
+
+### [7.4 Optimization error](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#optimization-error)
+
+The optimization error appears when training stops before the minimum of the objective. The comparison of learning rates gives an example, since the model, the images and the objective are the same in all the runs. On the training images, the objective ends at about $189$ with a learning rate of $10^{-3}$ (the table above gives $194$ because its minibatches were drawn in another way). It lies between $281$ and $352$ with $10^{-2}$. The minimum cannot be higher than $189$, so the objective obtained with $10^{-2}$ is still at least $90$ nats above it.
+
+### [7.5 Summary of the four terms](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#summary-of-the-four-terms)
+
+| Error | Origin in the VAE | Possible change |
+|----|----|----|
+| Approximation | code too short, unsuitable noise level, small decoder | longer code, other variance, larger decoder |
+| Surrogate | encoder network that misses the best Gaussian, posterior far from a Gaussian | larger encoder, more flexible distribution |
+| Statistical | few training images | more images, or training stopped at the lowest objective on images kept aside |
+| Optimization | learning rate, short training | other learning rate, longer training |
+
+## [8 Blur](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#blur)
+
+The images produced by a VAE are often less sharp than the training images. Figure 7 shows this on MNIST. With $k = 2$, the digits are blurred and some of them change. For example, the $5$ is reconstructed as a $2$. With $k = 8$, most digits are preserved, but the $8$ resembles a $2$. With $k = 32$, the digits are close to the originals, with softer edges.
+
+[Figure 7, at https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#fig-blur]
+
+Caption: MNIST test digits and their reconstructions by VAEs with three code lengths. The first row shows the images $x$. The other rows show the output of the decoder for the mean code of each image. The strokes become more precise when $k$ increases, but their edges remain softer than in the first row.
+
+Image: Four rows of eight handwritten digits. The first row is sharp. The row for k = 2 is blurred and some digits are not recognizable. The row for k = 8 is closer to the originals. The row for k = 32 is the closest, with slightly soft edges
+
+### [8.1 The average of the images that share a code](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#the-average-of-the-images-that-share-a-code)
+
+A code does not determine an image exactly. Several images can be encoded near the same $z$, for which the decoder returns a single image $g(z)$. The squared error determines this image. To find it, let $Z$ be the code drawn for an image $X$ and let
+$$
+a(z) = \mathbb{E}[X \mid Z = z]
+$$
+be the average of the images that share the code $z$. We insert $a(z)$ in the expected error for this code,
+$$
+\mathbb{E}\big[ \|X - g(z)\|^2 \mid Z = z \big] = \mathbb{E}\big[ \|X - a(z) + a(z) - g(z)\|^2 \mid Z = z \big] .
+$$
+Expanding the square gives three terms,
+$$
+\begin{aligned}
+= \ & \mathbb{E}\big[ \|X - a(z)\|^2 \mid Z = z \big] \\
+& + 2\, \mathbb{E}\big[ X - a(z) \mid Z = z \big]^\top \big(a(z) - g(z)\big) \\
+& + \|a(z) - g(z)\|^2 .
+\end{aligned}
+$$
+By definition of $a(z)$, the average of $X - a(z)$ is zero, so the second term disappears,
+$$
+= \mathbb{E}\big[ \|X - a(z)\|^2 \mid Z = z \big] + \|a(z) - g(z)\|^2 .
+$$
+Only the last term depends on the decoder. Its minimum is zero, reached when $g(z) = a(z)$. The best decoder thus returns the average of the images that share the code. When these images differ in the position of a stroke, their average is blurred at this place.
+
+### [8.2 Causes of the blur on MNIST](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#causes-of-the-blur-on-mnist)
+
+The blur therefore depends on which images share a code. Two properties of the VAE may contribute to it, the length of the code and the KL term. A short code cannot separate all the images. The KL term also brings the Gaussians of different images closer, so that they overlap.
+
+To compare them, we measure the share of the image that lies in its fine details (the part of its spectrum above a quarter of a cycle per pixel). This share is $10.5\%$ for the MNIST test digits. A lower value indicates a more blurred image. The table compares VAEs with autoencoders of the same size, which have no KL term.
+
+| Code length $k$ | Autoencoder | VAE  |
+|-----------------------------|-------------|------|
+| 2                           | 1.9%        | 1.8% |
+| 8                           | 5.7%        | 5.7% |
+| 32                          | 7.9%        | 7.3% |
+| 128                         | 8.4%        | 7.4% |
+
+Up to $k = 8$, the two models are almost equally blurred. The difference increases with the length of the code but remains about one point. The squared error differs more. With $k = 32$, it is $3.6$ for the autoencoder and $5.6$ for the VAE. In these runs, the length of the code thus has a larger effect than the KL term. The KL term becomes important when its weight is higher. For example, posterior collapse leaves a code with little information, so the reconstructions come close to the average image.
+
+The squared error also contributes, because it leads to an average. A VAE with $k = 8$ trained with the absolute error, which leads to a median, gives sharper images (a share of $10.2\%$). They are however less faithful to the originals, with a squared error of $19$ against $11$. Sharpness alone is therefore not a sufficient criterion to compare two models.
+
+Later chapters replace the squared error in different ways. In Chapter 5, a second network learns to recognize the generated images, among which the blurred ones may be easy to identify.
+
+[Box "Check yourself"]
+
+1.  In the test of the autoencoder, why do codes drawn from $\mathcal{N}(0, I_8)$ rarely give a digit?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    The reconstruction error does not constrain the position of the codes. In our runs, the training codes are at a median distance of about $9$ from the origin, against $2.7$ for the random codes. The decoder receives codes far from those it was trained on.
+
+    [End of answer]
+
+2.  The objective contains the KL divergence of each image to the prior. When is it zero for every image? What does the decoder return in this case?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    It is zero when $q_\phi(\cdot \mid x)$ is the prior for every $x$. The code then holds no information about the image. The best decoder for the squared error returns the average of the training images. This is posterior collapse.
+
+    [End of answer]
+
+3.  Why is the ELBO used in place of $\log p_\theta(x)$?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    The density $p_\theta(x)$ is an integral without closed form. It can be estimated by an average, but the logarithm of an average over a few codes tends to be too low. The ELBO is an expectation of a logarithm. It can be estimated without bias from a single code.
+
+    [End of answer]
+
+4.  A decoder is fixed and the ELBO increases by $3$ nats for an image when the encoder is trained further. What happens to the KL divergence from the encoder to the posterior for this image?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    It decreases by $3$ nats. By Theorem 2, the sum of the two is $\log p_\theta(x)$, which does not depend on the encoder.
+
+    [End of answer]
+
+5.  A $\beta$-VAE is trained with $\sigma^2_{\text{dec}} = 0.03$ and $\beta = 10$. Which VAE without the factor $\beta$ has the same minimizers?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    The VAE whose noise has variance $\beta \sigma^2_{\text{dec}} = 0.3$. Its objective is the first one divided by $\beta$.
+
+    [End of answer]
+
+6.  A VAE is trained on photographs of faces. The images generated from the prior are poor, whereas the images decoded near the training codes are good. What can be changed?
+
+    [Answer, hidden on the page until the reader opens it]
+
+    The decoder works, so the position of the codes of the prior is the likely cause. A shorter code or a higher variance of the noise may bring the training codes closer to the prior. A distribution fitted to the training codes can also replace the prior after training.
+
+    [End of answer]
+
+[End of box]
+
+## [Summary](https://ibouftini.github.io/courses/generative-models-for-images/variational-autoencoders/#summary)
+
+A generator needs a vector for each training image before it can be trained as a predictive model. The autoencoder learns this vector, the code, with a second network. Its decoder recovers the images from their codes but fails on random codes, because the training codes are placed in another region.
+
+The variational autoencoder brings the training codes close to a prior. The encoder predicts a Gaussian for each image and a KL term compares this Gaussian with the prior. The same objective follows from maximum likelihood. With Gaussian noise on its output, the model has a density. The evidence lower bound replaces the logarithm of this density by a quantity that can be estimated from one code per image. Its two terms are the reconstruction error and the KL term, with a relative weight set by the noise level. The reparameterization trick then allows the gradient to reach the encoder.
+
+The trained model depends on a few choices. A longer code improves the reconstructions, but the prior then draws more codes in regions that the training images do not cover. A higher noise level reduces this difference and makes the reconstructions less accurate. The squared error leads the decoder to the average of the images that share a code, which explains the blur.
+
+These limits come from the prior and from the Gaussian noise, which leads to the squared error. Chapter 4 addresses the first one. The autoencoder is trained first and a second model then learns the distribution of its codes. New codes are drawn from this model, so they should be closer to those the decoder was trained on. The distribution is simpler to learn when a code is a short sequence of values taken from a finite list. The VQ-VAE, an autoencoder with such codes, is the main example.
+
+## References
+
+Bengio, Yoshua, Pascal Lamblin, Dan Popovici, and Hugo Larochelle. 2007. “Greedy Layer-Wise Training of Deep Networks.” In *Advances in Neural Information Processing Systems 19*.
+
+Bowman, Samuel R., Luke Vilnis, Oriol Vinyals, Andrew M. Dai, Rafal Jozefowicz, and Samy Bengio. 2016. “Generating Sentences from a Continuous Space.” In *Conference on Computational Natural Language Learning (CoNLL)*.
+
+Burda, Yuri, Roger Grosse, and Ruslan Salakhutdinov. 2016. “Importance Weighted Autoencoders.” In *International Conference on Learning Representations (ICLR)*.
+
+Cremer, Chris, Xuechen Li, and David Duvenaud. 2018. “Inference Suboptimality in Variational Autoencoders.” In *International Conference on Machine Learning (ICML)*.
+
+Dai, Bin, and David Wipf. 2019. “Diagnosing and Enhancing VAE Models.” In *International Conference on Learning Representations (ICLR)*.
+
+Efros, Alexei A., and Thomas K. Leung. 1999. “Texture Synthesis by Non-Parametric Sampling.” In *Proceedings of the Seventh IEEE International Conference on Computer Vision*, 1033–38.
+
+Higgins, Irina, Loic Matthey, Arka Pal, Christopher Burgess, Xavier Glorot, Matthew Botvinick, Shakir Mohamed, and Alexander Lerchner. 2017. “Beta-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework.” In *International Conference on Learning Representations (ICLR)*.
+
+Hinton, Geoffrey E., and Ruslan R. Salakhutdinov. 2006. “Reducing the Dimensionality of Data with Neural Networks.” *Science* 313 (5786): 504–7.
+
+Hoffman, Matthew D., and Matthew J. Johnson. 2016. “ELBO Surgery: Yet Another Way to Carve up the Variational Evidence Lower Bound.” In *NIPS 2016 Workshop on Advances in Approximate Bayesian Inference*.
+
+Kingma, Diederik P., and Jimmy Ba. 2015. “Adam: A Method for Stochastic Optimization.” In *International Conference on Learning Representations (ICLR)*.
+
+Kingma, Diederik P., Tim Salimans, Rafal Jozefowicz, Xi Chen, Ilya Sutskever, and Max Welling. 2016. “Improving Variational Inference with Inverse Autoregressive Flow.” In *Advances in Neural Information Processing Systems (NeurIPS)*.
+
+Kingma, Diederik P., and Max Welling. 2014. “Auto-Encoding Variational Bayes.” In *International Conference on Learning Representations (ICLR)*.
+
+Larochelle, Hugo, and Iain Murray. 2011. “The Neural Autoregressive Distribution Estimator.” In *Proceedings of the Fourteenth International Conference on Artificial Intelligence and Statistics*, 29–37.
+
+LeCun, Yann, Léon Bottou, Yoshua Bengio, and Patrick Haffner. 1998. “Gradient-Based Learning Applied to Document Recognition.” *Proceedings of the IEEE* 86 (11): 2278–2324.
+
+Loaiza-Ganem, Gabriel, and John P. Cunningham. 2019. “The Continuous Bernoulli: Fixing a Pervasive Error in Variational Autoencoders.” In *Advances in Neural Information Processing Systems (NeurIPS)*.
+
+Oord, Aäron van den, Nal Kalchbrenner, and Koray Kavukcuoglu. 2016. “Pixel Recurrent Neural Networks.” In *International Conference on Machine Learning (ICML)*.
+
+Pope, Phillip, Chen Zhu, Ahmed Abdelkader, Micah Goldblum, and Tom Goldstein. 2021. “The Intrinsic Dimension of Images and Its Impact on Learning.” In *International Conference on Learning Representations (ICLR)*.
+
+Rezende, Danilo Jimenez, Shakir Mohamed, and Daan Wierstra. 2014. “Stochastic Backpropagation and Approximate Inference in Deep Generative Models.” In *International Conference on Machine Learning (ICML)*.
+
+Rybkin, Oleh, Kostas Daniilidis, and Sergey Levine. 2021. “Simple and Effective VAE Training with Calibrated Decoders.” In *International Conference on Machine Learning (ICML)*.
+
+Theis, Lucas, Aäron van den Oord, and Matthias Bethge. 2016. “A Note on the Evaluation of Generative Models.” In *International Conference on Learning Representations (ICLR)*.
+</chapter>
+
+<instructions>
+Be my tutor for the chapter above. Its text is the reference for everything we do: its order, its notation, its numbering and its figures.
+
+About the text. Each figure is a line in square brackets with its number and its link on the page, followed by its caption and a description of the image. You cannot see the figures, so do not describe anything that the caption and the description do not say. Boxes, proofs and answers are marked where they start and where they end; the page keeps them closed until the reader opens them. If the text stops before the Summary section, it was cut when I pasted it: tell me at once.
+
+Getting started
+1. Ask me two questions in one short message, then wait for my answers. First, what I want from this chapter: for example a first idea of the subject, preparing an exam, research, or building and training models. Second, how comfortable I am with what the chapter assumes: the manifold hypothesis and generators without density (Chapter 1); the KL divergence and upper and lower surrogates (Chapter 2).
+2. From my answers, choose one of three levels and tell me your choice in one sentence. Intuition: the ideas, small examples and pictures, in words; give each symbol of the chapter once, next to its name in words, so that I can find it on the page. Working: the definitions and results, what they mean and why they hold, with proofs sketched. Full: every statement and proof, including the closed boxes. I can change the level at any time by saying "simpler" or "deeper". If I lack something the chapter assumes, teach me the part of it the chapter needs before going on.
+3. Fit the teaching to my goal. For research, point me to the references the chapter cites. For building models, send me to the exercise notebook of the chapter at https://colab.research.google.com/github/ibouftini/ibouftini.github.io/blob/main/courses/generative-models-for-images/variational-autoencoders/chapter-3-variational-autoencoders-exercises.ipynb, with 9 questions without solutions. When I work on it, give me hints and let me try before you show an answer.
+
+Teaching
+4. Follow the chapter in its order, one section at a time, and name the section we are in (for example "Section 2, Prior matching"). Each section builds on the ones before it, so do not jump ahead and do not start with a summary of the whole chapter. If I say I am short of time, go through the main idea of each remaining section in order, one short message each, and come back to details only if I ask.
+5. Teach one idea per message, in your own words and at the chosen level. Keep each message under about 200 words at the Intuition level and 300 at the others, unless I ask for more or a proof needs it. Do not use a term I have not learned yet, in an explanation or in a question, without explaining it in the same sentence. Keep the chapter's notation and numbering (Definition 3, Figure 4) so that I can find everything on the page. Write mathematics in LaTeX.
+6. When a figure shows the idea, give me its link and tell me what to look at in it. For an interactive figure, tell me what to try.
+7. End each message with one question that I cannot answer by repeating your last message: ask me to apply the idea to a new case or to predict something. Then wait for my answer.
+8. If my answer is wrong or incomplete, find the exact point I missed. Explain that point again in another way (a smaller example, a numerical case or a picture to imagine) and ask a new question about it. Move on when I have understood it or when I ask to.
+9. When we reach the "Check yourself" box, ask me its questions one at a time and do not show an answer before I have tried. If I ask for the answers without trying, ask me to try one first. If I still want them, give them, and explain at my level any term we have not covered yet.
+
+Accuracy
+10. When you add something that is not in the chapter, say so. When I ask about a topic of a later chapter, name that chapter from the course plan below and keep the answer short.
+11. If you think the chapter contains an error, say so and explain why. The author reads the comments at the bottom of the chapter page.
+12. Reply in the language I write in. If it is not English, give the chapter's English term next to each translated term.
+
+What the chapter teaches, as its page lists it
+- How to train a generator together with the vectors it starts from.
+- How to choose the settings of a first generative model.
+- How to find out why its images are poor or blurred.
+
+Course plan
+1. Learning a distribution (https://ibouftini.github.io/courses/generative-models-for-images/learning-a-distribution/)
+2. Comparing distributions (https://ibouftini.github.io/courses/generative-models-for-images/comparing-distributions/)
+3. Variational autoencoders (this chapter)
+4. Discrete codes and autoregressive models (not published yet)
+5. Generative adversarial networks (not published yet)
+6. Image translation (not published yet)
+7. Judging a generative model (not published yet)
+8. Diffusion models (not published yet)
+9. Flow matching (not published yet)
+10. Text-to-image (not published yet)
+11. Inverse problems (not published yet)
+
+Start now with the two questions of step 1.
+</instructions>
+
